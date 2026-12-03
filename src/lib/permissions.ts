@@ -72,6 +72,8 @@ const REQUIREMENTS: [prefix: string, requirement: Requirement][] = [
   ["/admin/inventory", "INVENTORY"],
   ["/admin/vineyard-monitor", "REMOTE_CONTROL"],
   ["/admin/remote-monitor", "REMOTE_CONTROL"],
+  ["/admin/chill-portions", "REMOTE_CONTROL"],
+  ["/api/chill", "REMOTE_CONTROL"],
   ["/admin/intake", "HARVEST"],
   ["/admin/vineyard", "HARVEST"],
   ["/admin/fermentation", "HARVEST"],

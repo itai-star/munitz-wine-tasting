@@ -264,6 +264,18 @@ export function CartIcon({ className }: IconProps) {
   )
 }
 
+export function SnowIcon({ className }: IconProps) {
+  return (
+    <svg className={className} {...iconProps}>
+      <path d="M12 3v18" />
+      <path d="M4.2 7.5l15.6 9" />
+      <path d="M4.2 16.5l15.6-9" />
+      <path d="M9.5 4.5L12 6.5l2.5-2" />
+      <path d="M9.5 19.5L12 17.5l2.5 2" />
+    </svg>
+  )
+}
+
 export function PlusIcon({ className }: IconProps) {
   return (
     <svg className={className} {...iconProps}>

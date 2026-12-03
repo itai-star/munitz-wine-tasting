@@ -16,6 +16,7 @@ import {
   MoreIcon,
   RemoteMonitorIcon,
   SeasonSummaryIcon,
+  SnowIcon,
   TastingIcon,
   VineyardIcon,
   VineyardMonitorIcon,
@@ -73,6 +74,7 @@ export const adminAreas: AdminArea[] = [
     permission: "REMOTE_CONTROL",
     items: [
       { href: "/admin/vineyard-monitor", label: "ניטור כרמים", title: "ניטור כרמים", icon: VineyardMonitorIcon },
+      { href: "/admin/chill-portions", label: "מנות קור", title: "מנות קור", icon: SnowIcon },
       { href: "/admin/remote-monitor", label: "בקר יקב", title: "בקר יקב", icon: CellarControllerIcon },
     ],
   },
