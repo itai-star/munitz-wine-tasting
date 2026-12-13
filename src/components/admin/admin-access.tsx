@@ -22,6 +22,7 @@ export function useVisibleAreas(): AdminArea[] {
 
   return adminAreas.flatMap((area) => {
     const items = area.items.filter((item) => {
+      if (item.adminOnly && user.role !== "ADMIN") return false
       const permission = item.permission ?? area.permission
       return !permission || canUse(user, permission)
     })

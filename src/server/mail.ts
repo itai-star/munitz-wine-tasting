@@ -2,16 +2,23 @@
 const DEFAULT_RECIPIENT = "itai@munitz-winery.co.il"
 const DEFAULT_SENDER = "יקב מוניץ - מערכת הניהול <onboarding@resend.dev>"
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
 type MailAttachment = { filename: string; content: string }
 
-type MailMessage = { subject: string; html: string; to?: string; attachments?: MailAttachment[] }
+export type MailMessage = {
+  subject: string
+  html: string
+  to?: string
+  from?: string
+  replyTo?: string
+  attachments?: MailAttachment[]
+}
 
 // Returns whether the message was handed to the mail service; without a key nothing is sent.
-async function sendMail(message: MailMessage, timeoutMs: number): Promise<boolean> {
+export async function sendMail(message: MailMessage, timeoutMs: number): Promise<boolean> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return false
 
@@ -20,7 +27,8 @@ async function sendMail(message: MailMessage, timeoutMs: number): Promise<boolea
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.MAIL_FROM ?? DEFAULT_SENDER,
+        from: message.from ?? process.env.MAIL_FROM ?? DEFAULT_SENDER,
+        reply_to: message.replyTo,
         to: [message.to ?? process.env.RESET_NOTICE_TO ?? DEFAULT_RECIPIENT],
         subject: message.subject,
         html: message.html,

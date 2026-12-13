@@ -810,3 +810,52 @@ model BarrelRatingDecision {
   fill      BarrelFill @relation(fields: [fillId], references: [id], onDelete: Cascade)
   decidedBy AppUser?   @relation(fields: [decidedById], references: [id], onDelete: SetNull)
 }
+
+// The end-of-year six-pack offer. Its wine list is separate from the inventory, so hiding or repricing a wine here
+// changes nothing there.
+model PromoWine {
+  id        String   @id @default(cuid())
+  name      String
+  color     String
+  price     Int
+  isActive  Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PromoOrder {
+  id          String   @id @default(cuid())
+  number      Int      @unique @default(autoincrement())
+  fullName    String
+  email       String
+  phone       String
+  address     String
+  notes       String?
+  tier        Int
+  bottleCount Int
+  listTotal   Int
+  discount    Int
+  total       Int
+  emailSent   Boolean  @default(false)
+  isHandled   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  items PromoOrderItem[]
+
+  @@index([createdAt])
+}
+
+// The name and price are copied at the time of the order, so later edits to the wine list do not rewrite old orders.
+model PromoOrderItem {
+  id           String @id @default(cuid())
+  orderId      String
+  wineName     String
+  unitPrice    Int
+  quantity     Int
+  freeQuantity Int    @default(0)
+
+  order PromoOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}

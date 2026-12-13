@@ -38,7 +38,7 @@ export function meetsRequirement(user: Pick<SessionUser, "role" | "permissions">
   return canUse(user, requirement)
 }
 
-const PUBLIC_EXACT = new Set(["/", "/login", "/forgot-password"])
+const PUBLIC_EXACT = new Set(["/", "/login", "/forgot-password", "/mivtza"])
 const PUBLIC_PREFIXES = [
   "/tasting/",
   "/api/auth/login",
@@ -69,6 +69,7 @@ const REQUIREMENTS: [prefix: string, requirement: Requirement][] = [
   ["/admin/sessions", "TASTINGS"],
   ["/admin/tastings", "TASTINGS"],
   ["/admin/wines", "INVENTORY"],
+  ["/admin/promo-summary", "INVENTORY"],
   ["/admin/inventory", "INVENTORY"],
   ["/admin/vineyard-monitor", "REMOTE_CONTROL"],
   ["/admin/remote-monitor", "REMOTE_CONTROL"],

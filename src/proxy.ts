@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { isPublicPath, landingPageFor, meetsRequirement, requirementFor } from "@/lib/permissions"
+import { PROMO_HOST, PROMO_PATH } from "@/lib/promo"
 import { SESSION_COOKIE, readSessionUser } from "@/server/auth/session"
 
 // Files with an extension (images, icons, the manifest) and Next's own assets are served without a check.
@@ -18,8 +19,17 @@ function wantsPage(request: NextRequest): boolean {
   return !request.nextUrl.pathname.startsWith("/api/") && !request.headers.has("next-action")
 }
 
+// Server actions posted to the offer page still check their own session, as everywhere else.
+function servePromoHost(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl
+  if (pathname === PROMO_PATH) return NextResponse.next()
+  if (pathname === "/") return NextResponse.redirect(new URL(PROMO_PATH, request.url))
+  return new NextResponse("הדף לא נמצא", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } })
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl
+  if (request.headers.get("host") === PROMO_HOST) return servePromoHost(request)
   if (isPublicPath(pathname)) return NextResponse.next()
 
   const user = await readSessionUser(request.cookies.get(SESSION_COOKIE)?.value)

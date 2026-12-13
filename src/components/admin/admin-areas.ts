@@ -33,6 +33,8 @@ export type AdminItem = {
   icon: AdminIcon
   // Overrides the permission of the area, for areas that hold items of different functions.
   permission?: PermissionKey
+  // Shown to administrators only; the page is left out of the permission map for the same reason.
+  adminOnly?: boolean
   // Extra path prefixes that belong to this item (detail pages, creation forms).
   alsoMatches?: string[]
 }
@@ -88,6 +90,8 @@ export const adminAreas: AdminArea[] = [
     items: [
       { href: "/admin/inventory", label: "מלאי", title: "מלאי", icon: InventoryIcon },
       { href: "/admin/wines", label: "יינות", title: "ניהול יינות", icon: WineIcon },
+      { href: "/admin/promo-summary", label: "מכירות מבצע", title: "סיכום מכירות המבצע", icon: MonthlySummaryIcon },
+      { href: "/admin/promo", label: "מבצע שישיות", title: "מבצע שישיות", icon: CartIcon, adminOnly: true },
       { href: "/admin/barrels", label: "חדר חביות", title: "חדר חביות", icon: BarrelIcon, permission: "BARRELS" },
       { href: "/admin/blending", label: "בלנדינג", title: "בלנדינג", icon: BlendIcon, permission: "BARRELS" },
       { href: "/admin/procurement", label: "רכש", title: "רכש", icon: CartIcon, permission: "PROCUREMENT" },
