@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { PROMO_PATH, WINE_COLORS } from "@/lib/promo"
+import { IMAGE_URL_PREFIX, PROMO_PATH, WINE_COLORS } from "@/lib/promo"
 import { requireAdmin } from "@/server/auth/guards"
 import { sendPromoConfirmation } from "@/server/promo-mail"
 import { err, ok } from "@/types"
@@ -15,6 +15,8 @@ const WineSchema = z.object({
   color: z.enum(WINE_COLORS),
   price: z.number({ invalid_type_error: "מחיר נדרש" }).int("מחיר בשקלים שלמים").positive("המחיר חייב להיות גדול מאפס"),
   isActive: z.boolean(),
+  description: z.string().trim().max(200, "התיאור ארוך מדי"),
+  imageUrl: z.union([z.literal(""), z.string().trim().url().startsWith(IMAGE_URL_PREFIX, "התמונה חייבת להיות מאתר היקב")]),
 })
 
 const IdSchema = z.string().min(1)
@@ -39,7 +41,8 @@ export async function savePromoWine(input: z.infer<typeof WineSchema>): Promise<
   await requireAdmin()
   const parsed = WineSchema.safeParse(input)
   if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
-  const { id, ...data } = parsed.data
+  const { id, description, imageUrl, ...fields } = parsed.data
+  const data = { ...fields, description: description || null, imageUrl: imageUrl || null }
 
   return run(async () => {
     if (id) return prisma.promoWine.update({ where: { id }, data })

@@ -7,6 +7,7 @@ export const PROMO_HOST = "mivtza.munitz.app"
 export const PROMO_END = new Date("2026-12-31T23:59:59+02:00")
 
 export const WINE_COLORS = ["אדום", "לבן", "רוזה"] as const
+export const IMAGE_URL_PREFIX = "https://munitz-winery.co.il/wp-content/uploads/"
 
 export type TierId = 1 | 2 | 3
 
@@ -14,6 +15,8 @@ export type Tier = {
   id: TierId
   title: string
   perk: string
+  // A gift on top of the perk; the tier that has one is shown as the main offer.
+  bonus?: string
   bottles: number
   discountPercent: number
   freeBottles: number
@@ -21,7 +24,7 @@ export type Tier = {
 
 // The largest tier comes first on purpose: it is the offer, the others are the alternatives.
 export const TIERS: Tier[] = [
-  { id: 3, title: "שלוש שישיות", perk: "השישייה הרביעית עלינו, ואיתה מקרר לבקבוק", bottles: 24, discountPercent: 0, freeBottles: 6 },
+  { id: 3, title: "שלוש שישיות", perk: "השישייה הרביעית עלינו", bonus: "ובנוסף מקרר יין ממותג לבקבוק אחד", bottles: 24, discountPercent: 0, freeBottles: 6 },
   { id: 2, title: "שתי שישיות", perk: "15% הנחה", bottles: 12, discountPercent: 15, freeBottles: 0 },
   { id: 1, title: "שישייה אחת", perk: "10% הנחה", bottles: 6, discountPercent: 10, freeBottles: 0 },
 ]

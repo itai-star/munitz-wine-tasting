@@ -28,7 +28,7 @@ function itemRows(items: ConfirmationOrder["items"]): string {
 
 export async function sendPromoConfirmation(order: ConfirmationOrder): Promise<boolean> {
   const tier = findTier(order.tier)
-  const fridge = tier?.freeBottles ? "<p>ואיתה מקרר לבקבוק יין עם הלוגו של היקב.</p>" : ""
+  const fridge = tier?.freeBottles ? "<p>ובנוסף מקרר יין ממותג לבקבוק אחד.</p>" : ""
 
   return sendMail(
     {

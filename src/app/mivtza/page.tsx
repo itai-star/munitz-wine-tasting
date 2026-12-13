@@ -21,7 +21,7 @@ async function loadOffer() {
   const wines = await prisma.promoWine.findMany({
     where: { isActive: true },
     orderBy: { position: "asc" },
-    select: { id: true, name: true, color: true, price: true },
+    select: { id: true, name: true, color: true, price: true, description: true, imageUrl: true },
   })
   return { isOpen, wines }
 }

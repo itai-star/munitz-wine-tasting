@@ -818,6 +818,8 @@ model PromoWine {
   name      String
   color     String
   price     Int
+  description String?
+  imageUrl    String?
   isActive  Boolean  @default(true)
   position  Int      @default(0)
   createdAt DateTime @default(now())
