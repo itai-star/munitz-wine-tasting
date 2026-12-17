@@ -1,8 +1,8 @@
 "use server"
 
 import { prisma } from "@/lib/prisma"
-import { findTier, OrderSchema, priceOrder, PROMO_END } from "@/lib/promo"
-import type { Customer, OrderInput, PricedOrder, Tier } from "@/lib/promo"
+import { findPromo, findTier, OrderSchema, priceOrder } from "@/lib/promo"
+import type { Customer, OrderInput, PricedOrder, Promo, Tier } from "@/lib/promo"
 import { sendPromoConfirmation } from "@/server/promo-mail"
 import { err, ok } from "@/types"
 import type { Result } from "@/types"
@@ -42,10 +42,11 @@ async function priceFromDatabase(tier: Tier, quantities: OrderInput["quantities"
   )
 }
 
-async function saveOrder(customer: Customer, tier: Tier, priced: PricedOrder): Promise<PlacedOrder> {
+async function saveOrder(customer: Customer, promo: Promo, tier: Tier, priced: PricedOrder): Promise<PlacedOrder> {
   const order = await prisma.promoOrder.create({
     data: {
       ...customer,
+      promoCode: promo.code,
       notes: customer.notes || null,
       tier: tier.id,
       bottleCount: priced.bottleCount,
@@ -72,20 +73,21 @@ async function saveOrder(customer: Customer, tier: Tier, priced: PricedOrder): P
 export async function submitPromoOrder(input: OrderInput): Promise<Result<PlacedOrder>> {
   const parsed = OrderSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error.errors[0].message)
-  const { tierId, quantities, expectedTotal, customer, website } = parsed.data
+  const { promoCode, tierId, quantities, expectedTotal, customer, website } = parsed.data
 
-  if (Date.now() > PROMO_END.getTime()) return invalid("המבצע הסתיים")
-  const tier = findTier(tierId)
-  if (!tier || website) return invalid("ההזמנה לא נקלטה")
+  const promo = findPromo(promoCode)
+  if (promo && Date.now() > promo.endsAt.getTime()) return invalid("המבצע הסתיים")
+  const tier = findTier(promo, tierId)
+  if (!promo || !tier || website) return invalid("ההזמנה לא נקלטה")
 
   try {
     if (await isFlooded(customer.email)) return invalid("התקבלו יותר מדי הזמנות, נסו שוב בעוד שעה")
     const priced = await priceFromDatabase(tier, quantities)
     if (!priced || priced.total !== expectedTotal) return invalid("רשימת היינות או המחירים התעדכנו, רעננו את העמוד")
     if (priced.bottleCount !== tier.bottles) return invalid(`צריך לבחור בדיוק ${tier.bottles} בקבוקים`)
-    return ok(await saveOrder(customer, tier, priced))
+    return ok(await saveOrder(customer, promo, tier, priced))
   } catch (error) {
-    console.error("submitPromoOrder failed", { tierId, lines: quantities.length, error })
+    console.error("submitPromoOrder failed", { promoCode, tierId, lines: quantities.length, error })
     return err({ code: "SERVER_ERROR", message: "ההזמנה לא נשמרה, נסו שוב" })
   }
 }

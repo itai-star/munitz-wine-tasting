@@ -1,11 +1,11 @@
 import ExcelJS from "exceljs"
-import { findTier } from "@/lib/promo"
+import { findPromo, findTier } from "@/lib/promo"
 import { totalByWine } from "@/server/promo-data"
 import type { PromoOrderRow } from "@/server/promo-data"
 
 const HEADER_FILL = "FFF5E6E8"
-const DETAIL_HEADERS = ["הזמנה", "תאריך", "שם מלא", "טלפון", "מייל", "כתובת", "הערה", "מדרגה", "בקבוקים", "לתשלום", "הנחה", "טופל"]
-const DETAIL_WIDTHS = [9, 18, 22, 16, 28, 36, 28, 14, 10, 11, 10, 7]
+const DETAIL_HEADERS = ["הזמנה", "תאריך", "שם מלא", "טלפון", "מייל", "כתובת", "הערה", "קוד מבצע", "שם המבצע", "מדרגה", "בקבוקים", "לתשלום", "הנחה", "טופל"]
+const DETAIL_WIDTHS = [9, 18, 22, 16, 28, 36, 28, 12, 24, 14, 10, 11, 10, 7]
 
 function addSheet(workbook: ExcelJS.Workbook, name: string, headers: string[], widths: number[]): ExcelJS.Worksheet {
   const sheet = workbook.addWorksheet(name, { views: [{ rightToLeft: true, state: "frozen", ySplit: 1 }] })
@@ -28,7 +28,9 @@ function detailCells(order: PromoOrderRow): (string | number)[] {
     order.email,
     order.address,
     order.notes ?? "",
-    findTier(order.tier)?.title ?? String(order.tier),
+    order.promoCode,
+    findPromo(order.promoCode)?.name ?? "",
+    findTier(findPromo(order.promoCode), order.tier)?.title ?? String(order.tier),
     order.bottleCount,
     order.total,
     order.discount,

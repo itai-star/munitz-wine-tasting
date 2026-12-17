@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma"
 
-export async function loadPromoOrders() {
+export async function loadPromoOrders(promoCodes: string[]) {
   return prisma.promoOrder.findMany({
+    where: { promoCode: { in: promoCodes } },
     include: { items: { orderBy: [{ unitPrice: "asc" }, { wineName: "asc" }] } },
     orderBy: { number: "desc" },
   })
@@ -11,14 +12,16 @@ export type PromoOrderRow = Awaited<ReturnType<typeof loadPromoOrders>>[number]
 
 export type WineTotal = { wineName: string; quantity: number; freeQuantity: number }
 
-export type FiguresOrder = Pick<PromoOrderRow, "tier" | "bottleCount" | "total">
+export type FiguresOrder = Pick<PromoOrderRow, "promoCode" | "tier" | "bottleCount" | "total">
 
 type ItemsOrder = { items: WineTotal[] }
 
 // Figures only: the summary page is open to people who may not see who ordered.
-export async function loadPromoSummary() {
+export async function loadPromoSummary(promoCodes: string[]) {
   return prisma.promoOrder.findMany({
+    where: { promoCode: { in: promoCodes } },
     select: {
+      promoCode: true,
       tier: true,
       bottleCount: true,
       total: true,

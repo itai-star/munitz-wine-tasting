@@ -90,8 +90,8 @@ export const adminAreas: AdminArea[] = [
     items: [
       { href: "/admin/inventory", label: "מלאי", title: "מלאי", icon: InventoryIcon },
       { href: "/admin/wines", label: "יינות", title: "ניהול יינות", icon: WineIcon },
-      { href: "/admin/promo-summary", label: "מכירות מבצע", title: "סיכום מכירות המבצע", icon: MonthlySummaryIcon },
-      { href: "/admin/promo", label: "מבצע שישיות", title: "מבצע שישיות", icon: CartIcon, adminOnly: true },
+      { href: "/admin/promo-summary", label: "סיכום מכירות מבצע", title: "סיכום מכירות מבצע", icon: MonthlySummaryIcon },
+      { href: "/admin/promo", label: "ריכוז הזמנות מבצעים", title: "ריכוז הזמנות מבצעים", icon: CartIcon, adminOnly: true },
       { href: "/admin/barrels", label: "חדר חביות", title: "חדר חביות", icon: BarrelIcon, permission: "BARRELS" },
       { href: "/admin/blending", label: "בלנדינג", title: "בלנדינג", icon: BlendIcon, permission: "BARRELS" },
       { href: "/admin/procurement", label: "רכש", title: "רכש", icon: CartIcon, permission: "PROCUREMENT" },

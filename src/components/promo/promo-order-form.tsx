@@ -7,18 +7,19 @@ import { OrderSummary } from "@/components/promo/order-summary"
 import { TierPicker } from "@/components/promo/tier-picker"
 import { WinePicker } from "@/components/promo/wine-picker"
 import type { PromoWineOption } from "@/components/promo/wine-row"
-import { findTier, priceOrder } from "@/lib/promo"
+import { DEFAULT_PROMO, findPromo, findTier, priceOrder } from "@/lib/promo"
 import type { Customer, TierId } from "@/lib/promo"
 import { submitPromoOrder } from "@/server/actions/promo-order-actions"
 import type { PlacedOrder } from "@/server/actions/promo-order-actions"
 
-export function PromoOrderForm({ wines }: { wines: PromoWineOption[] }) {
-  const [tierId, setTierId] = useState<TierId>(3)
+export function PromoOrderForm({ promoCode, wines }: { promoCode: string; wines: PromoWineOption[] }) {
+  const promo = findPromo(promoCode) ?? DEFAULT_PROMO
+  const [tierId, setTierId] = useState<TierId>(promo.tiers[0].id)
   const [quantities, setQuantities] = useState<Record<string, number>>({})
   const [placed, setPlaced] = useState<PlacedOrder | null>(null)
   const [error, setError] = useState("")
 
-  const tier = findTier(tierId)!
+  const tier = findTier(promo, tierId)!
   const priced = priceOrder(
     tier,
     wines.map((wine) => ({ wineId: wine.id, name: wine.name, unitPrice: wine.price, quantity: quantities[wine.id] ?? 0 })),
@@ -32,6 +33,7 @@ export function PromoOrderForm({ wines }: { wines: PromoWineOption[] }) {
       return
     }
     const result = await submitPromoOrder({
+      promoCode: promo.code,
       tierId,
       quantities: priced.lines.map((line) => ({ wineId: line.wineId, quantity: line.quantity })),
       expectedTotal: priced.total,
@@ -48,7 +50,7 @@ export function PromoOrderForm({ wines }: { wines: PromoWineOption[] }) {
 
   return (
     <div className="space-y-8">
-      <TierPicker selected={tierId} onSelect={setTierId} />
+      <TierPicker tiers={promo.tiers} selected={tierId} onSelect={setTierId} />
       <WinePicker
         wines={wines}
         quantities={quantities}

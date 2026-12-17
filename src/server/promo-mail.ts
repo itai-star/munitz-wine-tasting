@@ -1,4 +1,4 @@
-import { findTier, formatShekels } from "@/lib/promo"
+import { findPromo, findTier, formatShekels } from "@/lib/promo"
 import { escapeHtml, sendMail } from "@/server/mail"
 
 // Sending to customers needs a domain that was verified with the mail service.
@@ -7,6 +7,7 @@ const WINERY_ADDRESS = "itai@munitz-winery.co.il"
 
 export type ConfirmationOrder = {
   number: number
+  promoCode: string
   fullName: string
   email: string
   phone: string
@@ -27,8 +28,8 @@ function itemRows(items: ConfirmationOrder["items"]): string {
 }
 
 export async function sendPromoConfirmation(order: ConfirmationOrder): Promise<boolean> {
-  const tier = findTier(order.tier)
-  const fridge = tier?.freeBottles ? "<p>ובנוסף מקרר יין ממותג לבקבוק אחד.</p>" : ""
+  const tier = findTier(findPromo(order.promoCode), order.tier)
+  const gift = tier?.bonus ? `<p>${tier.bonus}.</p>` : ""
 
   return sendMail(
     {
@@ -40,7 +41,7 @@ export async function sendPromoConfirmation(order: ConfirmationOrder): Promise<b
 <p>${escapeHtml(order.fullName)}, תודה רבה. ההזמנה נקלטה.</p>
 <p><b>הזמנה ${order.number} - ${tier?.title ?? ""}</b></p>
 <ul>${itemRows(order.items)}</ul>
-${fridge}
+${gift}
 <p><b>לתשלום: ${formatShekels(order.total)}</b> (חסכתם ${formatShekels(order.discount)})</p>
 <p>כתובת: ${escapeHtml(order.address)}<br>טלפון: ${escapeHtml(order.phone)}</p>
 <p>ניצור איתכם קשר לתיאום תשלום ומשלוח.</p>

@@ -1,4 +1,5 @@
-import { formatShekels, TIERS } from "@/lib/promo"
+import { findPromo, findTier, formatShekels, PROMOS } from "@/lib/promo"
+import type { Promo } from "@/lib/promo"
 import type { FiguresOrder, WineTotal } from "@/server/promo-data"
 
 const cardClass = "rounded-xl border border-stone-200 bg-white p-4"
@@ -7,12 +8,48 @@ function sumTotal(orders: FiguresOrder[]): number {
   return orders.reduce((sum, order) => sum + order.total, 0)
 }
 
-export function PromoTotals({ orders, totals }: { orders: FiguresOrder[]; totals: WineTotal[] }) {
+// One figure per kind of gift the shown promos hand out.
+function giftFigures(orders: FiguresOrder[], promos: Promo[]): { label: string; value: string }[] {
+  const counters = promos.flatMap((promo) => promo.tiers.flatMap((tier) => tier.giftCounter ?? []))
+  return [...new Set(counters)].map((label) => ({
+    label,
+    value: String(orders.filter((order) => findTier(findPromo(order.promoCode), order.tier)?.giftCounter === label).length),
+  }))
+}
+
+function TierSales({ promo, orders }: { promo: Promo; orders: FiguresOrder[] }) {
+  const ofPromo = orders.filter((order) => order.promoCode === promo.code)
+  return (
+    <div className={cardClass}>
+      <h2 className="font-bold text-stone-800">{promo.name}</h2>
+      <p className="text-xs text-stone-500 mb-2">
+        <span dir="ltr">{promo.code}</span> · הזמנות: {ofPromo.length} · {formatShekels(sumTotal(ofPromo))}
+      </p>
+      <ul>
+        {promo.tiers.map((tier) => {
+          const ofTier = ofPromo.filter((order) => order.tier === tier.id)
+          return (
+            <li key={tier.id} className="flex justify-between gap-3 border-b border-stone-100 py-1">
+              <span className="flex-1">{tier.title}</span>
+              <span className="tabular-nums">הזמנות: {ofTier.length}</span>
+              <span className="w-24 text-left font-bold tabular-nums">{formatShekels(sumTotal(ofTier))}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+type Props = { orders: FiguresOrder[]; totals: WineTotal[]; codes: string[] }
+
+export function PromoTotals({ orders, totals, codes }: Props) {
+  const promos = PROMOS.filter((promo) => codes.includes(promo.code))
   const figures = [
     { label: "הזמנות", value: String(orders.length) },
     { label: "בקבוקים", value: String(orders.reduce((sum, order) => sum + order.bottleCount, 0)) },
     { label: "סכום", value: formatShekels(sumTotal(orders)) },
-    { label: "מקררים", value: String(orders.filter((order) => order.tier === 3).length) },
+    ...giftFigures(orders, promos),
   ]
 
   return (
@@ -25,21 +62,9 @@ export function PromoTotals({ orders, totals }: { orders: FiguresOrder[]; totals
           </div>
         ))}
       </dl>
-      <div className={cardClass}>
-        <h2 className="font-bold text-stone-800 mb-2">מכירות לפי מדרגה</h2>
-        <ul>
-          {TIERS.map((tier) => {
-            const ofTier = orders.filter((order) => order.tier === tier.id)
-            return (
-              <li key={tier.id} className="flex justify-between gap-3 border-b border-stone-100 py-1">
-                <span className="flex-1">{tier.title}</span>
-                <span className="tabular-nums">הזמנות: {ofTier.length}</span>
-                <span className="w-24 text-left font-bold tabular-nums">{formatShekels(sumTotal(ofTier))}</span>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+      {promos.map((promo) => (
+        <TierSales key={promo.code} promo={promo} orders={orders} />
+      ))}
       {totals.length > 0 && (
         <div className={cardClass}>
           <h2 className="font-bold text-stone-800 mb-2">בקבוקים לפי יין</h2>

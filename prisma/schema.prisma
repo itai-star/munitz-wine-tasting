@@ -842,6 +842,7 @@ model PromoOrder {
   emailSent   Boolean  @default(false)
   isHandled   Boolean  @default(false)
   createdAt   DateTime @default(now())
+  promoCode   String   @default("Munitz01")
 
   items PromoOrderItem[]
 

@@ -1,3 +1,5 @@
+import { PROMO_PATH, PROMOS, promoPath } from "@/lib/promo"
+
 export const PERMISSIONS = ["HARVEST", "INVENTORY", "REMOTE_CONTROL", "CREDIT", "TASTINGS", "SALES", "GROWERS", "EVENTS", "BARRELS", "PROCUREMENT"] as const
 
 export type PermissionKey = (typeof PERMISSIONS)[number]
@@ -38,7 +40,7 @@ export function meetsRequirement(user: Pick<SessionUser, "role" | "permissions">
   return canUse(user, requirement)
 }
 
-const PUBLIC_EXACT = new Set(["/", "/login", "/forgot-password", "/mivtza"])
+const PUBLIC_EXACT = new Set(["/", "/login", "/forgot-password", PROMO_PATH, ...PROMOS.map(promoPath)])
 const PUBLIC_PREFIXES = [
   "/tasting/",
   "/api/auth/login",

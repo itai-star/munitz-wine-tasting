@@ -1,4 +1,3 @@
-import { TIERS } from "@/lib/promo"
 import type { Tier, TierId } from "@/lib/promo"
 
 type CardProps = { tier: Tier; isSelected: boolean; onSelect: (id: TierId) => void }
@@ -26,7 +25,9 @@ function FeaturedTier(props: CardProps) {
       <span className="mt-3 block rounded-xl bg-white px-3 py-3 text-center text-base font-bold leading-snug text-wine-dark text-balance">
         {tier.bonus}
       </span>
-      <span className="mt-2 block text-center text-sm text-white/80">במתנה: ששת הבקבוקים הזולים מבין אלה שבחרתם</span>
+      {tier.freeBottles > 0 && (
+        <span className="mt-2 block text-center text-sm text-white/80">במתנה: ששת הבקבוקים הזולים מבין אלה שבחרתם</span>
+      )}
     </label>
   )
 }
@@ -49,12 +50,14 @@ function PlainTier(props: CardProps) {
   )
 }
 
-export function TierPicker({ selected, onSelect }: { selected: TierId; onSelect: (id: TierId) => void }) {
+type Props = { tiers: Tier[]; selected: TierId; onSelect: (id: TierId) => void }
+
+export function TierPicker({ tiers, selected, onSelect }: Props) {
   return (
     <fieldset>
       <legend className="text-lg font-bold text-stone-800 mb-3">כמה תרצו?</legend>
       <div className="space-y-3">
-        {TIERS.map((tier) => {
+        {tiers.map((tier) => {
           const Card = tier.bonus ? FeaturedTier : PlainTier
           return <Card key={tier.id} tier={tier} isSelected={selected === tier.id} onSelect={onSelect} />
         })}

@@ -3,9 +3,6 @@ import { z } from "zod"
 export const PROMO_PATH = "/mivtza"
 // The address given to customers. Whatever is asked of it, only the offer page is served.
 export const PROMO_HOST = "mivtza.munitz.app"
-// The last moment an order is accepted, Israel winter time.
-export const PROMO_END = new Date("2026-12-31T23:59:59+02:00")
-
 export const WINE_COLORS = ["אדום", "לבן", "רוזה"] as const
 export const IMAGE_URL_PREFIX = "https://munitz-winery.co.il/wp-content/uploads/"
 
@@ -15,22 +12,76 @@ export type Tier = {
   id: TierId
   title: string
   perk: string
-  // A gift on top of the perk; the tier that has one is shown as the main offer.
+  // A gift on top of the perk; a tier that has one is shown as the main offer.
   bonus?: string
+  // How that gift is counted on the sales pages.
+  giftCounter?: string
   bottles: number
   discountPercent: number
   freeBottles: number
 }
 
-// The largest tier comes first on purpose: it is the offer, the others are the alternatives.
-export const TIERS: Tier[] = [
-  { id: 3, title: "שלוש שישיות", perk: "השישייה הרביעית עלינו", bonus: "ובנוסף מקרר יין ממותג לבקבוק אחד", bottles: 24, discountPercent: 0, freeBottles: 6 },
-  { id: 2, title: "שתי שישיות", perk: "15% הנחה", bottles: 12, discountPercent: 15, freeBottles: 0 },
-  { id: 1, title: "שישייה אחת", perk: "10% הנחה", bottles: 6, discountPercent: 10, freeBottles: 0 },
+export type Promo = {
+  code: string
+  name: string
+  headline: string
+  // The last moment an order is accepted, Israel winter time.
+  endsAt: Date
+  // The main offer comes first on purpose; the others are the alternatives.
+  tiers: Tier[]
+}
+
+const YEAR_END = new Date("2026-12-31T23:59:59+02:00")
+
+// A code is "Munitz" and a running number. The first promo is also what the bare address shows.
+export const PROMOS: Promo[] = [
+  {
+    code: "Munitz01",
+    name: "רבעיות 2026",
+    headline: "שלוש שישיות, והרביעית עלינו",
+    endsAt: YEAR_END,
+    tiers: [
+      { id: 3, title: "שלוש שישיות", perk: "השישייה הרביעית עלינו", bonus: "ובנוסף מקרר יין ממותג לבקבוק אחד", giftCounter: "מקררים", bottles: 24, discountPercent: 0, freeBottles: 6 },
+      { id: 2, title: "שתי שישיות", perk: "15% הנחה", bottles: 12, discountPercent: 15, freeBottles: 0 },
+      { id: 1, title: "שישייה אחת", perk: "10% הנחה", bottles: 6, discountPercent: 10, freeBottles: 0 },
+    ],
+  },
+  {
+    code: "Munitz02",
+    name: "מכירה מיוחדת סוף שנה",
+    headline: "מכירה מיוחדת סוף שנה",
+    endsAt: YEAR_END,
+    tiers: [
+      { id: 2, title: "שתי שישיות", perk: "25% הנחה", bonus: "ובמתנה שמפניירה חשמלית ליין", giftCounter: "שמפניירות", bottles: 12, discountPercent: 25, freeBottles: 0 },
+      { id: 1, title: "שישייה אחת", perk: "25% הנחה", bottles: 6, discountPercent: 25, freeBottles: 0 },
+    ],
+  },
 ]
 
-export function findTier(id: number): Tier | undefined {
-  return TIERS.find((tier) => tier.id === id)
+export const DEFAULT_PROMO = PROMOS[0]
+
+export function findPromo(code: string): Promo | undefined {
+  return PROMOS.find((promo) => promo.code.toLowerCase() === code.toLowerCase())
+}
+
+export function findTier(promo: Promo | undefined, id: number): Tier | undefined {
+  return promo?.tiers.find((tier) => tier.id === id)
+}
+
+export function promoPath(promo: Promo): string {
+  return `${PROMO_PATH}/${promo.code}`
+}
+
+// The address to hand to customers.
+export function promoAddress(promo: Promo): string {
+  return promo === DEFAULT_PROMO ? PROMO_HOST : `${PROMO_HOST}/${promo.code}`
+}
+
+// Which promos a sales page shows: those asked for in its address, or all of them.
+export function selectedCodes(requested: string | string[] | undefined): string[] {
+  const asked = [requested].flat()
+  const known = PROMOS.filter((promo) => asked.includes(promo.code)).map((promo) => promo.code)
+  return known.length > 0 ? known : PROMOS.map((promo) => promo.code)
 }
 
 export type PromoLine = { wineId: string; name: string; unitPrice: number; quantity: number }
@@ -84,6 +135,7 @@ export const CustomerSchema = z.object({
 export type Customer = z.infer<typeof CustomerSchema>
 
 export const OrderSchema = z.object({
+  promoCode: z.string().min(1).max(20),
   tierId: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   quantities: z.array(z.object({ wineId: z.string().min(1), quantity: z.number().int().min(1).max(24) })).min(1).max(60),
   expectedTotal: z.number().int().min(0),

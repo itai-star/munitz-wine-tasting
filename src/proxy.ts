@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { isPublicPath, landingPageFor, meetsRequirement, requirementFor } from "@/lib/permissions"
-import { PROMO_HOST, PROMO_PATH } from "@/lib/promo"
+import { findPromo, PROMO_HOST, PROMO_PATH, promoPath } from "@/lib/promo"
 import { SESSION_COOKIE, readSessionUser } from "@/server/auth/session"
 
 // Files with an extension (images, icons, the manifest) and Next's own assets are served without a check.
@@ -24,6 +24,9 @@ function servePromoHost(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl
   if (pathname === PROMO_PATH) return NextResponse.next()
   if (pathname === "/") return NextResponse.redirect(new URL(PROMO_PATH, request.url))
+  // The short address of a promo, such as /Munitz02, shows its page.
+  const promo = findPromo(pathname.replace(`${PROMO_PATH}/`, "/").slice(1))
+  if (promo) return NextResponse.rewrite(new URL(promoPath(promo), request.url))
   return new NextResponse("הדף לא נמצא", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } })
 }
 
