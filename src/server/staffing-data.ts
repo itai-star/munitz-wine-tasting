@@ -6,10 +6,9 @@ import type { EventChoice, EventDraft, StaffMember } from "@/lib/staffing"
 const PAST_DAYS_LISTED = 60
 const LABEL_DETAILS = 40
 
-// The people of the work-hours list. Their hourly cost is deliberately not read here.
 export async function loadStaff(): Promise<StaffMember[]> {
-  const employees = await prisma.employee.findMany({ select: { id: true, fullName: true, isActive: true }, orderBy: { fullName: "asc" } })
-  return employees.map((employee) => ({ id: employee.id, name: employee.fullName, isActive: employee.isActive }))
+  const members = await prisma.staffMember.findMany({ select: { id: true, fullName: true, isActive: true }, orderBy: { fullName: "asc" } })
+  return members.map((member) => ({ id: member.id, name: member.fullName, isActive: member.isActive }))
 }
 
 // An event with all its days, ready for editing.
@@ -19,7 +18,7 @@ export async function loadEventDraft(eventId: string): Promise<EventDraft | null
 
   const days = await prisma.calendarEvent.findMany({
     where: base.seriesId ? { seriesId: base.seriesId } : { id: base.id },
-    include: { shifts: { orderBy: { sortOrder: "asc" }, include: { assignments: { select: { employeeId: true } } } } },
+    include: { shifts: { orderBy: { sortOrder: "asc" }, include: { assignments: { select: { staffId: true } } } } },
     orderBy: { date: "asc" },
   })
 
@@ -39,7 +38,7 @@ export async function loadEventDraft(eventId: string): Promise<EventDraft | null
         name: shift.name ?? "",
         startTime: shift.startTime ?? "",
         endTime: shift.endTime ?? "",
-        staffIds: shift.assignments.map((assignment) => assignment.employeeId),
+        staffIds: shift.assignments.map((assignment) => assignment.staffId),
       })),
     })),
   }

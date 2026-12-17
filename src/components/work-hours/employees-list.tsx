@@ -7,7 +7,7 @@ import type { EmployeeRow } from "@/lib/work-hours"
 import { deleteEmployee, setEmployeeActive } from "@/server/actions/work-hours-actions"
 import { EmployeeForm } from "./employee-form"
 
-export type ListedEmployee = EmployeeRow & { hasHistory: boolean }
+export type ListedEmployee = EmployeeRow & { hasHours: boolean }
 
 function EmployeeItem({ employee }: { employee: ListedEmployee }) {
   const router = useRouter()
@@ -36,13 +36,9 @@ function EmployeeItem({ employee }: { employee: ListedEmployee }) {
           {employee.fullName}
           {!employee.isActive && <span className="ms-2 text-xs font-semibold text-stone-500">לא פעיל</span>}
         </p>
-        {employee.hourlyCostAgorot > 0 ? (
-          <p className="text-sm text-stone-600">
-            <bdi>{formatShekels(employee.hourlyCostAgorot)}</bdi> לשעה
-          </p>
-        ) : (
-          <p className="text-sm font-bold text-red-700">חסרה עלות לשעה</p>
-        )}
+        <p className="text-sm text-stone-600">
+          <bdi>{formatShekels(employee.hourlyCostAgorot)}</bdi> לשעה
+        </p>
       </div>
       <div className="flex gap-4 text-sm font-semibold">
         <button type="button" onClick={() => setEditing(true)} className="text-wine hover:underline">
@@ -55,7 +51,7 @@ function EmployeeItem({ employee }: { employee: ListedEmployee }) {
         >
           {employee.isActive ? "העברה ללא פעיל" : "החזרה לפעיל"}
         </button>
-        {!employee.hasHistory && (
+        {!employee.hasHours && (
           <button
             type="button"
             onClick={() => confirm(`למחוק את ${employee.fullName}?`) && void run(() => deleteEmployee(employee.id))}

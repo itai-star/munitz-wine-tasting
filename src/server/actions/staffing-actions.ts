@@ -11,7 +11,7 @@ import { requirePermission } from "@/server/auth/guards"
 import { ok, err } from "@/types"
 import type { Result } from "@/types"
 
-const PAGES = ["/admin/staffing", "/admin/events", "/admin/work-hours"]
+const PAGES = ["/admin/staffing", "/admin/events"]
 const TRANSACTION_TIMEOUT_MS = 20_000
 
 const optionalText = (max: number, message: string) =>
@@ -65,7 +65,7 @@ function shiftsOf(day: EventInput["days"][number]) {
     startTime: shift.startTime,
     endTime: shift.endTime,
     sortOrder,
-    assignments: { create: Array.from(new Set(shift.staffIds), (employeeId) => ({ employeeId })) },
+    assignments: { create: Array.from(new Set(shift.staffIds), (staffId) => ({ staffId })) },
   }))
 }
 
@@ -80,7 +80,7 @@ async function writeEvent(input: EventInput): Promise<Result<{ eventId: string }
   if (mentioned.some((id) => !ownIds.has(id))) return invalid("האירוע השתנה בינתיים. יש לרענן את הדף")
 
   const staffIds = Array.from(new Set(input.days.flatMap((day) => day.shifts.flatMap((shift) => shift.staffIds))))
-  if ((await prisma.employee.count({ where: { id: { in: staffIds } } })) !== staffIds.length) {
+  if ((await prisma.staffMember.count({ where: { id: { in: staffIds } } })) !== staffIds.length) {
     return invalid("אחד מאנשי הצוות כבר לא קיים. יש לרענן את הדף")
   }
 
@@ -135,31 +135,27 @@ export async function saveStaffedEvent(input: z.input<typeof EventSchema>): Prom
   }
 }
 
-// A new person joins with no hourly cost; it is set on the work-hours screen.
 export async function addStaffMember(name: string): Promise<Result<null>> {
   await requirePermission("EVENTS")
   const fullName = cleanName(String(name))
   if (fullName.length < 2 || fullName.length > 80) return invalid("נא להזין שם מלא")
 
   const nameKey = employeeNameKey(fullName)
-  const existing = await prisma.employee.findUnique({ where: { nameKey }, select: { id: true, isActive: true } })
+  const existing = await prisma.staffMember.findUnique({ where: { nameKey }, select: { id: true, isActive: true } })
   if (existing?.isActive) return err({ code: "DUPLICATE", message: "איש צוות בשם הזה כבר ברשימה" })
-  if (existing) await prisma.employee.update({ where: { id: existing.id }, data: { isActive: true } })
-  else await prisma.employee.create({ data: { fullName, nameKey, hourlyCostAgorot: 0 } })
+  if (existing) await prisma.staffMember.update({ where: { id: existing.id }, data: { isActive: true } })
+  else await prisma.staffMember.create({ data: { fullName, nameKey } })
 
   revalidate()
   return ok(null)
 }
 
-// Someone with a history of shifts or hours is set aside and not erased, so that history stays.
+// Someone who was placed in shifts is set aside and not erased, so those shifts keep the name.
 export async function removeStaffMember(id: string): Promise<Result<null>> {
   await requirePermission("EVENTS")
-  const [shifts, hours] = await Promise.all([
-    prisma.shiftAssignment.count({ where: { employeeId: id } }),
-    prisma.workHoursEntry.count({ where: { employeeId: id } }),
-  ])
-  if (shifts + hours > 0) await prisma.employee.updateMany({ where: { id }, data: { isActive: false } })
-  else await prisma.employee.deleteMany({ where: { id } })
+  const shifts = await prisma.shiftAssignment.count({ where: { staffId: id } })
+  if (shifts > 0) await prisma.staffMember.updateMany({ where: { id }, data: { isActive: false } })
+  else await prisma.staffMember.deleteMany({ where: { id } })
 
   revalidate()
   return ok(null)

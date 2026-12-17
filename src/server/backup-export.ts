@@ -55,6 +55,7 @@ const TABLES: BackupTable[] = [
   { sheet: "טופסי טעימה", load: () => prisma.barrelRating.findMany({ orderBy: { createdAt: "asc" } }) },
   { sheet: "בדיקות חביות", load: () => prisma.barrelLabTest.findMany({ orderBy: { testDate: "asc" } }) },
   { sheet: "עובדים", load: () => prisma.employee.findMany({ orderBy: { fullName: "asc" } }) },
+  { sheet: "אנשי צוות", load: () => prisma.staffMember.findMany({ orderBy: { fullName: "asc" } }) },
   { sheet: "שעות עבודה", load: () => prisma.workHoursEntry.findMany({ orderBy: [{ year: "asc" }, { month: "asc" }] }) },
   { sheet: "טעימות", load: () => prisma.tastingSession.findMany({ orderBy: { date: "asc" } }) },
   { sheet: "יינות בטעימה", load: () => prisma.tastingSessionWine.findMany() },

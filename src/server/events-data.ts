@@ -23,7 +23,7 @@ function toRow(event: {
     name: string | null
     startTime: string | null
     endTime: string | null
-    assignments: { employee: { fullName: string } }[]
+    assignments: { staff: { fullName: string } }[]
   }[]
 }): EventRow {
   return {
@@ -43,7 +43,7 @@ function toRow(event: {
       name: shift.name,
       startTime: shift.startTime,
       endTime: shift.endTime,
-      staff: shift.assignments.map((assignment) => assignment.employee.fullName).sort((a, b) => a.localeCompare(b, "he")),
+      staff: shift.assignments.map((assignment) => assignment.staff.fullName).sort((a, b) => a.localeCompare(b, "he")),
     })),
   }
 }
@@ -56,7 +56,7 @@ export async function loadEvents(range?: { from: DayKey; to: DayKey }): Promise<
     where: from && to ? { date: { gte: from, lte: to } } : undefined,
     include: {
       category: { select: { name: true, color: true } },
-      shifts: { orderBy: { sortOrder: "asc" }, include: { assignments: { select: { employee: { select: { fullName: true } } } } } },
+      shifts: { orderBy: { sortOrder: "asc" }, include: { assignments: { select: { staff: { select: { fullName: true } } } } } },
     },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   })

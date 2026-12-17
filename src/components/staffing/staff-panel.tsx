@@ -39,7 +39,7 @@ export function StaffPanel({ staff, counts, selectedId, isDropTarget, onSelect, 
   }
 
   function remove(member: StaffMember): void {
-    if (confirm(`להסיר את ${member.name} מרשימת הצוות? ההסרה תקפה גם במסך שעות העבודה.`)) void run(() => removeStaffMember(member.id))
+    if (confirm(`להסיר את ${member.name} מרשימת הצוות?`)) void run(() => removeStaffMember(member.id))
   }
 
   return (
