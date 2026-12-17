@@ -13,7 +13,10 @@ export type EventRow = {
   city: string | null
   street: string | null
   cancelled: boolean
+  shifts: EventShiftRow[]
 }
+
+export type EventShiftRow = { id: string; name: string | null; startTime: string | null; endTime: string | null; staff: string[] }
 
 export type CategoryRow = { id: string; name: string; color: string }
 
@@ -39,7 +42,7 @@ export function isTimeOfDay(value: string): boolean {
   return TIME_PATTERN.test(value)
 }
 
-export function formatTimeRange(event: Pick<EventRow, "startTime" | "endTime">): string {
+export function formatTimeRange(event: { startTime: string | null; endTime: string | null }): string {
   if (event.startTime && event.endTime) return `${event.startTime}-${event.endTime}`
   return event.startTime ?? ""
 }

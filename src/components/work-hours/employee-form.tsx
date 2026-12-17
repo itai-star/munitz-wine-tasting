@@ -10,7 +10,7 @@ import { FIELD_CLASS } from "./format"
 export function EmployeeForm({ employee, onDone }: { employee?: EmployeeRow; onDone?: () => void }) {
   const router = useRouter()
   const [fullName, setFullName] = useState(employee?.fullName ?? "")
-  const [cost, setCost] = useState(employee ? String(employee.hourlyCostAgorot / 100) : "")
+  const [cost, setCost] = useState(employee?.hourlyCostAgorot ? String(employee.hourlyCostAgorot / 100) : "")
   const [applyToPast, setApplyToPast] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")

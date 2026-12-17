@@ -98,7 +98,7 @@ export default async function WorkHoursPage({ searchParams }: { searchParams: Pr
   const data = await loadWorkHours()
   const view = VIEWS.find((candidate) => candidate.key === params.view)?.key ?? "dashboard"
   const year = selectedYear(data, params.year)
-  const withHours = new Set(data.entries.map((entry) => entry.employeeId))
+  const withHistory = new Set([...data.entries.map((entry) => entry.employeeId), ...data.scheduledIds])
 
   return (
     <div className="space-y-5">
@@ -123,7 +123,7 @@ export default async function WorkHoursPage({ searchParams }: { searchParams: Pr
       {view === "hours" && <HoursView data={data} params={params} year={year} />}
       {view === "employees" && (
         <div className="space-y-4">
-          <EmployeesList employees={data.employees.map((employee) => ({ ...employee, hasHours: withHours.has(employee.id) }))} />
+          <EmployeesList employees={data.employees.map((employee) => ({ ...employee, hasHistory: withHistory.has(employee.id) }))} />
           <ExcelImport
             title="ייבוא עובדים מאקסל"
             description="קובץ עם שתי עמודות: שם מלא ועלות לשעה. שם חדש נוסף לרשימה, ולשם קיים מתעדכנת העלות. חודשים שכבר דווחו נשארים בעלות שהייתה."

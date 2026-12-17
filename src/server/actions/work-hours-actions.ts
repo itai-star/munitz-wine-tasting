@@ -64,11 +64,13 @@ export async function setEmployeeActive(id: string, isActive: boolean): Promise<
   return ok(null)
 }
 
-// Only an employee with no reported hours can be removed; the others are set aside, so past costs stay.
+// Only an employee with no reported hours and no shifts can be removed; the others are set aside, so the history stays.
 export async function deleteEmployee(id: string): Promise<Result<null>> {
   await requirePermission("WORK_HOURS")
   const reported = await prisma.workHoursEntry.count({ where: { employeeId: id } })
   if (reported > 0) return invalid("לעובד יש שעות מדווחות, ולכן אפשר רק להעביר אותו ללא פעיל")
+  const scheduled = await prisma.shiftAssignment.count({ where: { employeeId: id } })
+  if (scheduled > 0) return invalid("העובד משובץ במשמרות, ולכן אפשר רק להעביר אותו ללא פעיל")
   await prisma.employee.delete({ where: { id } })
   revalidatePath(PAGE_PATH)
   return ok(null)

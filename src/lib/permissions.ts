@@ -66,6 +66,7 @@ const REQUIREMENTS: [prefix: string, requirement: Requirement][] = [
   ["/admin/growers", "GROWERS"],
   ["/admin/grower-payments", "GROWERS"],
   ["/admin/events", "EVENTS"],
+  ["/admin/staffing", "EVENTS"],
   ["/admin/barrels", "BARRELS"],
   ["/admin/blending", "BARRELS"],
   ["/admin/procurement", "PROCUREMENT"],

@@ -19,6 +19,7 @@ import {
   SeasonSummaryIcon,
   SnowIcon,
   TastingIcon,
+  TeamIcon,
   VineyardIcon,
   VineyardMonitorIcon,
   WineIcon,
@@ -154,7 +155,10 @@ export const adminAreas: AdminArea[] = [
     icon: CalendarIcon,
     href: "/admin/events",
     permission: "EVENTS",
-    items: [{ href: "/admin/events", label: "לוח אירועים", title: "לוח אירועים", icon: CalendarIcon }],
+    items: [
+      { href: "/admin/events", label: "לוח אירועים", title: "לוח אירועים", icon: CalendarIcon },
+      { href: "/admin/staffing", label: "שיבוץ צוות", title: "שיבוץ צוות", icon: TeamIcon },
+    ],
   },
   {
     id: "more",

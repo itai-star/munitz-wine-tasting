@@ -597,12 +597,42 @@ model CalendarEvent {
   city        String?
   street      String?
   cancelledAt DateTime?
+  // The dates of one event that runs over several days share this value.
+  seriesId    String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   category EventCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  shifts   EventShift[]
 
   @@index([date])
+  @@index([seriesId])
+}
+
+// A shift of one event day, with the people placed in it.
+model EventShift {
+  id        String  @id @default(cuid())
+  eventId   String
+  name      String?
+  startTime String?
+  endTime   String?
+  sortOrder Int     @default(0)
+
+  event       CalendarEvent     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assignments ShiftAssignment[]
+
+  @@index([eventId])
+}
+
+model ShiftAssignment {
+  shiftId    String
+  employeeId String
+
+  shift    EventShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  employee Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@id([shiftId, employeeId])
+  @@index([employeeId])
 }
 
 // Liters of a variety that are set aside by hand as fresh wine for a vintage. They need no barrel,
@@ -874,7 +904,8 @@ model Employee {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  entries WorkHoursEntry[]
+  entries     WorkHoursEntry[]
+  assignments ShiftAssignment[]
 }
 
 // The hours of one employee in one month. The hourly cost is copied to the month,

@@ -18,6 +18,13 @@ function toRow(event: {
   street: string | null
   cancelledAt: Date | null
   category: { name: string; color: string }
+  shifts: {
+    id: string
+    name: string | null
+    startTime: string | null
+    endTime: string | null
+    assignments: { employee: { fullName: string } }[]
+  }[]
 }): EventRow {
   return {
     id: event.id,
@@ -31,6 +38,13 @@ function toRow(event: {
     city: event.city,
     street: event.street,
     cancelled: event.cancelledAt !== null,
+    shifts: event.shifts.map((shift) => ({
+      id: shift.id,
+      name: shift.name,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      staff: shift.assignments.map((assignment) => assignment.employee.fullName).sort((a, b) => a.localeCompare(b, "he")),
+    })),
   }
 }
 
@@ -40,7 +54,10 @@ export async function loadEvents(range?: { from: DayKey; to: DayKey }): Promise<
   const to = range ? parseDayKey(range.to) : null
   const events = await prisma.calendarEvent.findMany({
     where: from && to ? { date: { gte: from, lte: to } } : undefined,
-    include: { category: { select: { name: true, color: true } } },
+    include: {
+      category: { select: { name: true, color: true } },
+      shifts: { orderBy: { sortOrder: "asc" }, include: { assignments: { select: { employee: { select: { fullName: true } } } } } },
+    },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   })
   return events.map(toRow).sort(compareEvents)

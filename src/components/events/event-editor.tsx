@@ -1,10 +1,12 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createEvent, deleteEvent, setEventCancelled, updateEvent } from "@/server/actions/event-actions"
 import { formatDayLong } from "@/lib/calendar-events"
 import type { CategoryRow, DayKey, EventRow } from "@/lib/calendar-events"
+import { ShiftLines } from "@/components/events/shift-lines"
 import type { Result } from "@/types"
 
 type EditorState = { mode: "create"; date: DayKey } | { mode: "edit"; event: EventRow }
@@ -105,6 +107,14 @@ function EventDialog({ state, categories, onClose }: { state: EditorState; categ
         {existing?.cancelled && (
           <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm font-bold text-red-800">האירוע מבוטל, ומסומן כך בלוח.</p>
         )}
+        {existing && (
+          <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
+            {existing.shifts.length > 0 ? <ShiftLines shifts={existing.shifts} /> : <p className="text-stone-600">עדיין אין משמרות לאירוע.</p>}
+            <Link href={`/admin/staffing?event=${existing.id}`} className="mt-1 inline-block font-bold text-wine hover:underline">
+              שיבוץ צוות לאירוע
+            </Link>
+          </div>
+        )}
         {error && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-700">
             {error}
@@ -203,7 +213,8 @@ function EventDialog({ state, categories, onClose }: { state: EditorState; categ
               type="button"
               disabled={busy}
               onClick={() => {
-                if (confirm("למחוק את האירוע לצמיתות? אפשר גם רק לבטל אותו ולהשאיר אותו בלוח.")) void run(() => deleteEvent(existing.id))
+                const staffing = existing.shifts.length > 0 ? " גם המשמרות והשיבוצים שלו יימחקו." : ""
+                if (confirm(`למחוק את האירוע לצמיתות?${staffing} אפשר גם רק לבטל אותו ולהשאיר אותו בלוח.`)) void run(() => deleteEvent(existing.id))
               }}
               className="min-h-11 px-3 text-sm font-bold text-red-700 hover:underline disabled:opacity-50"
             >
