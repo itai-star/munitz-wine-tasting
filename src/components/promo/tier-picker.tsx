@@ -1,18 +1,36 @@
-import type { Tier, TierId } from "@/lib/promo"
+import type { Tier, TierId, TierStock } from "@/lib/promo"
 
-type CardProps = { tier: Tier; isSelected: boolean; onSelect: (id: TierId) => void }
+type CardProps = { tier: Tier; stock?: TierStock; isSelected: boolean; onSelect: (id: TierId) => void }
 
-function TierRadio({ tier, isSelected, onSelect, accent }: CardProps & { accent: string }) {
+function TierRadio({ tier, stock, isSelected, onSelect, accent }: CardProps & { accent: string }) {
   return (
-    <input type="radio" name="tier" checked={isSelected} onChange={() => onSelect(tier.id)} className={`size-5 ${accent}`} />
+    <input
+      type="radio"
+      name="tier"
+      checked={isSelected}
+      disabled={stock?.left === 0}
+      onChange={() => onSelect(tier.id)}
+      className={`size-5 ${accent}`}
+    />
+  )
+}
+
+function StockNote({ stock }: { stock: TierStock }) {
+  return (
+    <span className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
+      <span>מוגבל ל-{stock.total} יחידות</span>
+      <span className="rounded-full bg-gold px-3 py-1 font-bold text-wine-dark tabular-nums">
+        {stock.left > 0 ? `נותרו ${stock.left} מתוך ${stock.total}` : "אזל המלאי"}
+      </span>
+    </span>
   )
 }
 
 function FeaturedTier(props: CardProps) {
-  const { tier, isSelected } = props
+  const { tier, stock, isSelected } = props
   return (
     <label
-      className={`block cursor-pointer rounded-2xl bg-wine p-5 text-white shadow-lg ${
+      className={`block rounded-2xl bg-wine p-5 text-white shadow-lg ${stock?.left === 0 ? "opacity-60" : "cursor-pointer"} ${
         isSelected ? "ring-4 ring-gold ring-offset-2" : ""
       }`}
     >
@@ -25,6 +43,7 @@ function FeaturedTier(props: CardProps) {
       <span className="mt-3 block rounded-xl bg-white px-3 py-3 text-center text-base font-bold leading-snug text-wine-dark text-balance">
         {tier.bonus}
       </span>
+      {stock && <StockNote stock={stock} />}
       {tier.freeBottles > 0 && (
         <span className="mt-2 block text-center text-sm text-white/80">במתנה: ששת הבקבוקים הזולים מבין אלה שבחרתם</span>
       )}
@@ -50,16 +69,17 @@ function PlainTier(props: CardProps) {
   )
 }
 
-type Props = { tiers: Tier[]; selected: TierId; onSelect: (id: TierId) => void }
+type Props = { tiers: Tier[]; stock: TierStock[]; selected: TierId; onSelect: (id: TierId) => void }
 
-export function TierPicker({ tiers, selected, onSelect }: Props) {
+export function TierPicker({ tiers, stock, selected, onSelect }: Props) {
   return (
     <fieldset>
       <legend className="text-lg font-bold text-stone-800 mb-3">כמה תרצו?</legend>
       <div className="space-y-3">
         {tiers.map((tier) => {
           const Card = tier.bonus ? FeaturedTier : PlainTier
-          return <Card key={tier.id} tier={tier} isSelected={selected === tier.id} onSelect={onSelect} />
+          const limit = stock.find((item) => item.tierId === tier.id)
+          return <Card key={tier.id} tier={tier} stock={limit} isSelected={selected === tier.id} onSelect={onSelect} />
         })}
       </div>
     </fieldset>

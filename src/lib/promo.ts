@@ -16,6 +16,8 @@ export type Tier = {
   bonus?: string
   // How that gift is counted on the sales pages.
   giftCounter?: string
+  // A limit on a main offer. Units taken before the counter went live are not in the orders table.
+  stock?: { total: number; takenBefore: number }
   bottles: number
   discountPercent: number
   freeBottles: number
@@ -52,7 +54,7 @@ export const PROMOS: Promo[] = [
     headline: "מכירה מיוחדת סוף שנה",
     endsAt: YEAR_END,
     tiers: [
-      { id: 2, title: "שתי שישיות", perk: "25% הנחה", bonus: "ובמתנה שמפניירה חשמלית ליין", giftCounter: "שמפניירות", bottles: 12, discountPercent: 25, freeBottles: 0 },
+      { id: 2, title: "שתי שישיות", perk: "25% הנחה", bonus: "ובמתנה שמפניירה חשמלית ליין", giftCounter: "שמפניירות", stock: { total: 40, takenBefore: 5 }, bottles: 12, discountPercent: 25, freeBottles: 0 },
       { id: 1, title: "שישייה אחת", perk: "25% הנחה", bottles: 6, discountPercent: 25, freeBottles: 0 },
     ],
   },
@@ -83,6 +85,9 @@ export function selectedCodes(requested: string | string[] | undefined): string[
   const known = PROMOS.filter((promo) => asked.includes(promo.code)).map((promo) => promo.code)
   return known.length > 0 ? known : PROMOS.map((promo) => promo.code)
 }
+
+// How many units of a limited offer can still be ordered.
+export type TierStock = { tierId: TierId; total: number; left: number }
 
 export type PromoLine = { wineId: string; name: string; unitPrice: number; quantity: number }
 

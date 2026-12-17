@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma"
 import { findPromo, findTier, OrderSchema, priceOrder } from "@/lib/promo"
 import type { Customer, OrderInput, PricedOrder, Promo, Tier } from "@/lib/promo"
 import { sendPromoConfirmation } from "@/server/promo-mail"
+import { reserveUnit } from "@/server/promo-stock"
+import type { PromoDb } from "@/server/promo-stock"
 import { err, ok } from "@/types"
 import type { Result } from "@/types"
 
@@ -42,8 +44,8 @@ async function priceFromDatabase(tier: Tier, quantities: OrderInput["quantities"
   )
 }
 
-async function saveOrder(customer: Customer, promo: Promo, tier: Tier, priced: PricedOrder): Promise<PlacedOrder> {
-  const order = await prisma.promoOrder.create({
+function createOrder(db: PromoDb, customer: Customer, promo: Promo, tier: Tier, priced: PricedOrder) {
+  return db.promoOrder.create({
     data: {
       ...customer,
       promoCode: promo.code,
@@ -64,6 +66,14 @@ async function saveOrder(customer: Customer, promo: Promo, tier: Tier, priced: P
     },
     include: { items: true },
   })
+}
+
+// Answers null when the limited offer ran out.
+async function saveOrder(customer: Customer, promo: Promo, tier: Tier, priced: PricedOrder): Promise<PlacedOrder | null> {
+  const order = await prisma.$transaction(async (tx) =>
+    (await reserveUnit(tx, promo, tier)) ? createOrder(tx, customer, promo, tier, priced) : null,
+  )
+  if (!order) return null
 
   const emailSent = await sendPromoConfirmation(order)
   if (emailSent) await prisma.promoOrder.update({ where: { id: order.id }, data: { emailSent: true } })
@@ -85,7 +95,8 @@ export async function submitPromoOrder(input: OrderInput): Promise<Result<Placed
     const priced = await priceFromDatabase(tier, quantities)
     if (!priced || priced.total !== expectedTotal) return invalid("רשימת היינות או המחירים התעדכנו, רעננו את העמוד")
     if (priced.bottleCount !== tier.bottles) return invalid(`צריך לבחור בדיוק ${tier.bottles} בקבוקים`)
-    return ok(await saveOrder(customer, promo, tier, priced))
+    const placed = await saveOrder(customer, promo, tier, priced)
+    return placed ? ok(placed) : invalid("המלאי של ההצעה הזו אזל, אפשר לבחור אפשרות אחרת")
   } catch (error) {
     console.error("submitPromoOrder failed", { promoCode, tierId, lines: quantities.length, error })
     return err({ code: "SERVER_ERROR", message: "ההזמנה לא נשמרה, נסו שוב" })
