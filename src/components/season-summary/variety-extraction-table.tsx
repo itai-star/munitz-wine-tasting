@@ -4,11 +4,21 @@ function formatPercent(value: number | null): string {
   return value == null ? "—" : `${value.toFixed(1)}%`
 }
 
-export function VarietyExtractionTable({ rows }: { rows: VarietyExtractionRow[] }) {
+export function VarietyExtractionTable({
+  title,
+  rows,
+  total,
+}: {
+  title: string
+  rows: VarietyExtractionRow[]
+  total: VarietyExtractionRow | null
+}) {
+  const heading = `אחוזי מיצוי לפי זן – ${title}`
+
   if (rows.length === 0) {
     return (
       <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-        <h3 className="text-sm font-medium text-stone-700 mb-3">אחוזי מיצוי לפי זן</h3>
+        <h3 className="text-sm font-medium text-stone-700 mb-3">{heading}</h3>
         <p className="text-stone-400 text-sm text-center py-8">
           אין עדיין רשומות יין מוכן המשויכות לכרם עבור בציר זה
         </p>
@@ -18,7 +28,7 @@ export function VarietyExtractionTable({ rows }: { rows: VarietyExtractionRow[] 
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-4 overflow-x-auto print:overflow-visible print:break-inside-avoid">
-      <h3 className="text-sm font-medium text-stone-700 mb-3">אחוזי מיצוי לפי זן</h3>
+      <h3 className="text-sm font-medium text-stone-700 mb-3">{heading}</h3>
       <table className="w-full text-sm border-collapse min-w-max">
         <thead>
           <tr>
@@ -56,6 +66,17 @@ export function VarietyExtractionTable({ rows }: { rows: VarietyExtractionRow[] 
             </tr>
           ))}
         </tbody>
+        {total && (
+          <tfoot>
+            <tr className="bg-stone-50 font-bold text-stone-900">
+              <td className="px-3 py-2 whitespace-nowrap">{total.variety}</td>
+              <td className="px-3 py-2 text-center">{total.harvestedWeightKg.toLocaleString("he-IL")}</td>
+              <td className="px-3 py-2 text-center">{formatPercent(total.afterPressingPercent)}</td>
+              <td className="px-3 py-2 text-center">{formatPercent(total.afterFirstRackingPercent)}</td>
+              <td className="px-3 py-2 text-center">{formatPercent(total.afterSecondRackingPercent)}</td>
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   )

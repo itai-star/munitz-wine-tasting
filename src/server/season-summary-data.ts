@@ -1,16 +1,18 @@
 import { prisma } from "@/lib/prisma"
+import { splitByColor } from "@/lib/wine-color-groups"
 import {
   calculateExtractionByVariety,
+  calculateTotalExtraction,
   groupIntakeByVarietyAndWeek,
   sumIntakeByVariety,
   type IntakeByVarietyAndWeek,
-  type VarietyExtractionRow,
+  type ExtractionGroup,
   type VarietyWeightRow,
 } from "@/lib/season-summary"
 
 export type SeasonSummaryData = IntakeByVarietyAndWeek & {
   varietyTotals: VarietyWeightRow[]
-  extractionRows: VarietyExtractionRow[]
+  extractionGroups: ExtractionGroup[]
 }
 
 export async function loadSeasonSummary(vintageId: string): Promise<SeasonSummaryData> {
@@ -37,6 +39,7 @@ export async function loadSeasonSummary(vintageId: string): Promise<SeasonSummar
     )
     .map((wine) => ({
       variety: wine.block.variety,
+      wineType: wine.wineType,
       harvestedWeightKg: wine.harvestedWeightKg,
       litersAfterPressing: wine.litersAfterPressing,
       litersAfterFirstRacking: wine.litersAfterFirstRacking,
@@ -46,6 +49,11 @@ export async function loadSeasonSummary(vintageId: string): Promise<SeasonSummar
   return {
     ...groupIntakeByVarietyAndWeek(intakeRecords),
     varietyTotals: sumIntakeByVariety(intakeRecords),
-    extractionRows: calculateExtractionByVariety(finishedWineRecords),
+    extractionGroups: splitByColor(finishedWineRecords).map(({ key, label, records }) => ({
+      key,
+      label,
+      rows: calculateExtractionByVariety(records),
+      total: calculateTotalExtraction(records),
+    })),
   }
 }

@@ -28,7 +28,7 @@ export default async function SeasonSummaryPage({
 
   const selectedVintage = vintages.find((v) => v.year === Number(vintageParam)) ?? vintages[0]
 
-  const { weeks, varieties, varietyTotals, extractionRows } = await loadSeasonSummary(
+  const { weeks, varieties, varietyTotals, extractionGroups } = await loadSeasonSummary(
     selectedVintage.id
   )
 
@@ -55,7 +55,9 @@ export default async function SeasonSummaryPage({
 
       <VarietyWeightChart rows={varietyTotals} />
       <IntakeByWeekTable weeks={weeks} varieties={varieties} />
-      <VarietyExtractionTable rows={extractionRows} />
+      {extractionGroups.map((group) => (
+        <VarietyExtractionTable key={group.key} title={group.label} rows={group.rows} total={group.total} />
+      ))}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { PROMO_PATH, PROMOS, promoPath } from "@/lib/promo"
 
-export const PERMISSIONS = ["HARVEST", "INVENTORY", "REMOTE_CONTROL", "CREDIT", "TASTINGS", "SALES", "GROWERS", "EVENTS", "BARRELS", "PROCUREMENT"] as const
+export const PERMISSIONS = ["HARVEST", "INVENTORY", "REMOTE_CONTROL", "CREDIT", "TASTINGS", "SALES", "GROWERS", "EVENTS", "BARRELS", "PROCUREMENT", "WORK_HOURS"] as const
 
 export type PermissionKey = (typeof PERMISSIONS)[number]
 
@@ -17,6 +17,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   EVENTS: "לוח אירועים",
   BARRELS: "חדר חביות",
   PROCUREMENT: "רכש",
+  WORK_HOURS: "שעות עבודה",
 }
 
 export type SessionUser = {
@@ -68,6 +69,8 @@ const REQUIREMENTS: [prefix: string, requirement: Requirement][] = [
   ["/admin/barrels", "BARRELS"],
   ["/admin/blending", "BARRELS"],
   ["/admin/procurement", "PROCUREMENT"],
+  ["/admin/work-hours", "WORK_HOURS"],
+  ["/api/work-hours", "WORK_HOURS"],
   ["/admin/sessions", "TASTINGS"],
   ["/admin/tastings", "TASTINGS"],
   ["/admin/wines", "INVENTORY"],
@@ -116,6 +119,7 @@ const LANDING_PAGES: [PermissionKey, string][] = [
   ["EVENTS", "/admin/events"],
   ["BARRELS", "/admin/barrels"],
   ["PROCUREMENT", "/admin/procurement"],
+  ["WORK_HOURS", "/admin/work-hours"],
 ]
 
 // The first screen the user is allowed to open, used after login and when a page is off limits.

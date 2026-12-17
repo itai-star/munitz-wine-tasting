@@ -412,6 +412,7 @@ enum Permission {
   EVENTS
   PROCUREMENT
   BARRELS
+  WORK_HOURS
 }
 
 model AppUser {
@@ -861,4 +862,35 @@ model PromoOrderItem {
   order PromoOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
+}
+
+model Employee {
+  id               String   @id @default(cuid())
+  fullName         String
+  // The name without quotation marks and extra spaces, so an imported file finds the same person.
+  nameKey          String   @unique
+  hourlyCostAgorot Int
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  entries WorkHoursEntry[]
+}
+
+// The hours of one employee in one month. The hourly cost is copied to the month,
+// so a raise does not rewrite what past months cost.
+model WorkHoursEntry {
+  id               String   @id @default(cuid())
+  employeeId       String
+  year             Int
+  month            Int
+  hours            Float
+  hourlyCostAgorot Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, year, month])
+  @@index([year, month])
 }

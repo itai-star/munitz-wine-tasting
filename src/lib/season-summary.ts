@@ -164,3 +164,15 @@ export function calculateExtractionByVariety(
     }))
     .sort((a, b) => b.harvestedWeightKg - a.harvestedWeightKg)
 }
+
+export type ExtractionGroup = {
+  key: string
+  label: string
+  rows: VarietyExtractionRow[]
+  total: VarietyExtractionRow | null
+}
+
+// The yield of a whole group, counted the same way as a single variety.
+export function calculateTotalExtraction(wines: FinishedWineVarietyRecord[]): VarietyExtractionRow | null {
+  return calculateExtractionByVariety(wines.map((wine) => ({ ...wine, variety: 'סה"כ' })))[0] ?? null
+}

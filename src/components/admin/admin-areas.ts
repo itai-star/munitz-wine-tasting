@@ -4,6 +4,7 @@ import {
   CalendarIcon,
   CartIcon,
   CellarControllerIcon,
+  ClockIcon,
   CreditIcon,
   FermentationIcon,
   FinishedWineIcon,
@@ -143,6 +144,7 @@ export const adminAreas: AdminArea[] = [
         icon: GrowerPaymentsIcon,
         permission: "GROWERS",
       },
+      { href: "/admin/work-hours", label: "שעות עבודה", title: "דיווחי שעות עבודה", icon: ClockIcon, permission: "WORK_HOURS" },
     ],
   },
   {

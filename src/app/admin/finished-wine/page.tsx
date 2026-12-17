@@ -7,6 +7,7 @@ import { FinishedWineBarrels } from "@/components/finished-wine/finished-wine-ba
 import { loadInBarrelsByVariety } from "@/server/barrels-data"
 import { LabTestExcelImport } from "@/components/lab-test/lab-test-excel-import"
 import { calculateWineEfficiency } from "@/lib/wine-efficiency"
+import { splitByColor } from "@/lib/wine-color-groups"
 
 export const dynamic = "force-dynamic"
 
@@ -60,6 +61,13 @@ export default async function FinishedWinePage({
       <div className="flex justify-between items-center flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-stone-800">יין מוכן — {selectedVintage.label}</h1>
         <div className="flex gap-4 items-center flex-wrap">
+          <a
+            href={`/api/finished-wine/export?vintage=${selectedVintage.year}`}
+            download
+            className="border border-stone-300 text-stone-700 px-4 py-2 rounded-lg hover:bg-stone-50 transition-colors text-sm font-medium"
+          >
+            ייצוא לאקסל
+          </a>
           <Link
             href="/admin/finished-wine/new"
             className="hidden md:inline-block bg-wine text-white px-4 py-2 rounded-lg hover:bg-wine-dark transition-colors text-sm font-medium"
@@ -69,7 +77,11 @@ export default async function FinishedWinePage({
         </div>
       </div>
 
-      <FinishedWineAverageChart records={wines} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        {splitByColor(wines).map((group) => (
+          <FinishedWineAverageChart key={group.key} title={group.label} records={group.records} />
+        ))}
+      </div>
 
       <FinishedWineVolumes records={wines} />
 

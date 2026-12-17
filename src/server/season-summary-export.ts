@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs"
+import type { VarietyExtractionRow } from "@/lib/season-summary"
 import type { SeasonSummaryData } from "@/server/season-summary-data"
 
 const KG_FORMAT = "#,##0"
@@ -67,19 +68,26 @@ function addWeeklySheet(workbook: ExcelJS.Workbook, data: SeasonSummaryData): vo
 function addExtractionSheet(workbook: ExcelJS.Workbook, data: SeasonSummaryData): void {
   const sheet = addSheet(workbook, "מיצוי לפי זן")
   sheet.columns = [{ width: 24 }, { width: 16 }, { width: 16 }, { width: 20 }, { width: 20 }]
-  styleHeader(sheet.addRow(["זן", 'נבצר (ק"ג)', "אחרי פראס", "אחרי שפייה ראשונה", "אחרי שפייה שנייה"]))
-
-  for (const row of data.extractionRows) {
-    const added = sheet.addRow([
-      row.variety,
-      row.harvestedWeightKg,
-      toFraction(row.afterPressingPercent),
-      toFraction(row.afterFirstRackingPercent),
-      toFraction(row.afterSecondRackingPercent),
-    ])
-    added.getCell(2).numFmt = KG_FORMAT
-    for (const column of [3, 4, 5]) added.getCell(column).numFmt = PERCENT_FORMAT
+  for (const group of data.extractionGroups) {
+    sheet.addRow([group.label]).font = { bold: true, size: 13 }
+    styleHeader(sheet.addRow(["זן", 'נבצר (ק"ג)', "אחרי פראס", "אחרי שפייה ראשונה", "אחרי שפייה שנייה"]))
+    for (const row of group.rows) addExtractionRow(sheet, row)
+    if (group.total) styleTotal(addExtractionRow(sheet, group.total))
+    sheet.addRow([])
   }
+}
+
+function addExtractionRow(sheet: ExcelJS.Worksheet, row: VarietyExtractionRow): ExcelJS.Row {
+  const added = sheet.addRow([
+    row.variety,
+    row.harvestedWeightKg,
+    toFraction(row.afterPressingPercent),
+    toFraction(row.afterFirstRackingPercent),
+    toFraction(row.afterSecondRackingPercent),
+  ])
+  added.getCell(2).numFmt = KG_FORMAT
+  for (const column of [3, 4, 5]) added.getCell(column).numFmt = PERCENT_FORMAT
+  return added
 }
 
 function toFraction(percent: number | null): number | null {
