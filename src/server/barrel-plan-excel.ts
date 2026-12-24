@@ -6,6 +6,7 @@ import {
   TOPPING_LITERS_PER_BARREL,
   forecastBasis,
   forecastFinalLiters,
+  neededLitersOf,
 } from "@/lib/barrel-plan"
 import type { BarrelCombination, BarrelPlan, BarrelRecord, ForecastBasis } from "@/lib/barrel-plan"
 
@@ -190,8 +191,8 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
         number,
         "מעורבת, הרכב ידני",
         entry.parts.map((part) => `${part.vineyard ? `${part.variety} ${part.vineyard}` : part.variety} ${part.perBarrelLiters}`).join(" + "),
-        BARREL_LITERS,
-        TOPPING_LITERS_PER_BARREL,
+        entry.barrelLiters,
+        neededLitersOf(entry.barrelLiters) - entry.barrelLiters,
         ...varieties.map(litersOf),
       ])
     }
@@ -208,12 +209,15 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
     ])
   }
 
+  const standardBarrels = number - plan.manualBarrels
+  const manualBarrelLiters = plan.manual.reduce((sum, entry) => sum + entry.barrelLiters * entry.count, 0)
+  const manualToppingLiters = plan.manual.reduce((sum, entry) => sum + (neededLitersOf(entry.barrelLiters) - entry.barrelLiters) * entry.count, 0)
   const total = sheet.addRow([
     "סה\"כ",
     "",
     "",
-    number * BARREL_LITERS,
-    number * TOPPING_LITERS_PER_BARREL,
+    standardBarrels * BARREL_LITERS + manualBarrelLiters,
+    standardBarrels * TOPPING_LITERS_PER_BARREL + manualToppingLiters,
     ...varieties.map((variety) => {
       const pure = (plan.varieties.find((entry) => entry.variety === variety)?.barrels ?? 0) * LITERS_PER_BARREL_WITH_TOPPING
       const mixed = plan.mixedBarrelList.reduce((sum, barrel) => sum + (barrel.draws.find((draw) => draw.variety === variety)?.liters ?? 0), 0)

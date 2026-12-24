@@ -686,6 +686,8 @@ model ManualMixedBarrel {
   id        String   @id @default(cuid())
   vintageId String
   count     Int      @default(1)
+  // The size of the barrel; the wine it needs follows from it, the way it does for a barrel of the barrel room.
+  barrelLiters Int   @default(225)
   createdAt DateTime @default(now())
 
   vintage Vintage                   @relation(fields: [vintageId], references: [id], onDelete: Cascade)

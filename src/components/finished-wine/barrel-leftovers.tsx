@@ -75,9 +75,8 @@ function LeftoverCard({
   )
 }
 
-// What each variety has left once its whole barrels and their topping wine are set aside: first before any mixing,
-// so the combinations can be decided on it, and then after the mixed barrels. Fresh liters set by hand were taken
-// out of the variety before its barrels were worked out, so what the second card lists is not fresh.
+// What each variety has left once its whole barrels, the mixed barrels and the fresh wine set by hand are taken out. The fresh
+// liters were taken out of the variety before its barrels were worked out, so what the card lists is not fresh.
 export function BarrelLeftovers({
   plan,
   combinations,
@@ -88,29 +87,16 @@ export function BarrelLeftovers({
   colors: Map<string, string>
 }) {
   const byLiters = (a: LeftoverRow, b: LeftoverRow): number => b.liters - a.liters || a.entry.variety.localeCompare(b.entry.variety, "he")
-  const before = plan.varieties.filter((entry) => entry.leftoverLiters > 0).map((entry) => ({ entry, liters: entry.leftoverLiters })).sort(byLiters)
   const after = plan.varieties.filter((entry) => entry.remainingLiters > 0).map((entry) => ({ entry, liters: entry.remainingLiters })).sort(byLiters)
 
   return (
-    <>
-      {before.length > 0 && (
-        <LeftoverCard
-          title="יין שנשאר מחוץ לחביות לפני חביות מעורבות"
-          note="הכמות מכל זן אחרי החביות השלמות והיין למילוי, לפני כל שילוב. אפשר להסתמך עליה כדי להחליט אילו שילובים להוסיף."
-          rows={before}
-          combinations={combinations}
-          colors={colors}
-          emptyText=""
-        />
-      )}
-      <LeftoverCard
-        title="יין שנשאר מחוץ לחביות לאחר חביות מעורבות ורענן"
-        note="מה שנשאר מכל זן אחרי החביות השלמות, החביות המעורבות והיין שהוגדר ידנית כרענן. הרענן כבר הורד מהחישוב ולכן אינו מופיע כאן."
-        rows={after}
-        combinations={combinations}
-        colors={colors}
-        emptyText="לא נשאר יין מחוץ לחביות."
-      />
-    </>
+    <LeftoverCard
+      title="יין שנשאר מחוץ לחביות לאחר חביות מעורבות ורענן"
+      note="מה שנשאר מכל זן אחרי החביות השלמות, החביות המעורבות והיין שהוגדר ידנית כרענן. הרענן כבר הורד מהחישוב ולכן אינו מופיע כאן. אפשר להסתמך עליו כדי להחליט אילו שילובים להוסיף."
+      rows={after}
+      combinations={combinations}
+      colors={colors}
+      emptyText="לא נשאר יין מחוץ לחביות."
+    />
   )
 }

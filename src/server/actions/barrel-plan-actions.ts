@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache"
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { LITERS_PER_BARREL_WITH_TOPPING } from "@/lib/barrel-plan"
+import { BARREL_LITERS, neededLitersOf } from "@/lib/barrel-plan"
+import { MAX_BARREL_LITERS, MIN_BARREL_LITERS } from "@/lib/barrel-room"
 import { requirePermission } from "@/server/auth/guards"
 import { ok, err } from "@/types"
 import type { Result } from "@/types"
@@ -23,12 +24,18 @@ const FreshTankSchema = z.object({
 const MixedSchema = z.object({
   vintageId: z.string().min(1),
   count: z.number().int("מספר החביות צריך להיות שלם").min(1, "מספר החביות צריך להיות לפחות אחת").max(MAX_COUNT, "מספר החביות גבוה מדי"),
+  barrelLiters: z
+    .number()
+    .int("גודל החבית צריך להיות מספר שלם")
+    .min(MIN_BARREL_LITERS, `גודל החבית צריך להיות לפחות ${MIN_BARREL_LITERS} ליטר`)
+    .max(MAX_BARREL_LITERS, `גודל החבית צריך להיות עד ${MAX_BARREL_LITERS} ליטר`)
+    .default(BARREL_LITERS),
   parts: z
     .array(
       z.object({
         variety: VarietySchema,
         blockId: z.string().min(1).nullish(),
-        liters: z.number().int("הכמות צריכה להיות מספר שלם").min(1, "הכמות של כל זן צריכה להיות גדולה מאפס").max(LITERS_PER_BARREL_WITH_TOPPING, "הכמות גבוהה מחבית שלמה"),
+        liters: z.number().int("הכמות צריכה להיות מספר שלם").min(1, "הכמות של כל זן צריכה להיות גדולה מאפס").max(neededLitersOf(MAX_BARREL_LITERS), "הכמות גבוהה מחבית שלמה"),
       }),
     )
     .min(2, "חבית מעורבת כוללת לפחות שני זנים"),
@@ -47,10 +54,11 @@ const AssignSchema = z
 
 type PartInput = { variety: string; blockId?: string | null; liters: number }
 
-function checkParts(parts: PartInput[]): string | null {
+function checkParts(parts: PartInput[], barrelLiters: number): string | null {
   if (new Set(parts.map((part) => `${part.variety}\u0001${part.blockId ?? ""}`)).size !== parts.length) return "אותו זן וכרם מופיעים יותר מפעם אחת בחבית"
   const total = parts.reduce((sum, part) => sum + part.liters, 0)
-  if (total !== LITERS_PER_BARREL_WITH_TOPPING) return `סכום הליטרים בחבית צריך להיות ${LITERS_PER_BARREL_WITH_TOPPING}, כולל היין למילוי`
+  const needed = neededLitersOf(barrelLiters)
+  if (total !== needed) return `סכום הליטרים בחבית צריך להיות ${needed}, כולל היין למילוי`
   return null
 }
 
@@ -113,12 +121,12 @@ export async function createManualMixedBarrel(input: z.input<typeof MixedSchema>
   await requirePermission("HARVEST")
   const parsed = MixedSchema.safeParse(input)
   if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
-  const problem = checkParts(parsed.data.parts) ?? (await checkVineyards(parsed.data.parts))
+  const problem = checkParts(parsed.data.parts, parsed.data.barrelLiters) ?? (await checkVineyards(parsed.data.parts))
   if (problem) return err({ code: "VALIDATION", message: problem })
 
   try {
     const barrel = await prisma.manualMixedBarrel.create({
-      data: { vintageId: parsed.data.vintageId, count: parsed.data.count, parts: { create: toPartData(parsed.data.parts) } },
+      data: { vintageId: parsed.data.vintageId, count: parsed.data.count, barrelLiters: parsed.data.barrelLiters, parts: { create: toPartData(parsed.data.parts) } },
     })
     revalidatePath(PAGE)
     return ok({ id: barrel.id })
@@ -131,14 +139,14 @@ export async function updateManualMixedBarrel(input: z.input<typeof UpdateMixedS
   await requirePermission("HARVEST")
   const parsed = UpdateMixedSchema.safeParse(input)
   if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
-  const problem = checkParts(parsed.data.parts) ?? (await checkVineyards(parsed.data.parts))
+  const problem = checkParts(parsed.data.parts, parsed.data.barrelLiters) ?? (await checkVineyards(parsed.data.parts))
   if (problem) return err({ code: "VALIDATION", message: problem })
 
-  const { id, count, parts } = parsed.data
+  const { id, count, barrelLiters, parts } = parsed.data
   try {
     await prisma.$transaction(async (tx) => {
       await tx.manualMixedBarrelPart.deleteMany({ where: { mixedId: id } })
-      await tx.manualMixedBarrel.update({ where: { id }, data: { count, parts: { create: toPartData(parts) } } })
+      await tx.manualMixedBarrel.update({ where: { id }, data: { count, barrelLiters, parts: { create: toPartData(parts) } } })
     })
     revalidatePath(PAGE)
     return ok(undefined)

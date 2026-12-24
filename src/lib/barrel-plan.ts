@@ -60,11 +60,12 @@ export type VarietyBarrels = {
 
 // A mixed barrel whose make-up was set by hand: the liters of each variety in one barrel, and how many such barrels there are.
 // A part may name the vineyard of the variety it comes from; without one it comes from the variety as a whole.
-export type ManualMixedInput = { id: string; count: number; parts: { variety: string; vineyard?: string | null; liters: number }[] }
+export type ManualMixedInput = { id: string; count: number; barrelLiters?: number; parts: { variety: string; vineyard?: string | null; liters: number }[] }
 
 export type ManualMixedResult = {
   id: string
   count: number
+  barrelLiters: number
   // The liters a barrel is meant to hold of the variety, what all the barrels got from it, and what it could not give.
   parts: { variety: string; vineyard: string | null; perBarrelLiters: number; liters: number; shortLiters: number }[]
   // Liters of the barrels, with the wine kept aside to top them up, and what the varieties could not give.
@@ -190,6 +191,8 @@ function drawFrom(states: VineyardState[] | undefined, vineyard: string | null, 
 // barrel asks for gives what it has, and the barrel shows how much is short.
 function allocateManual(manualMixed: ManualMixedInput[], states: Map<string, VineyardState[]>): ManualMixedResult[] {
   return manualMixed.map((barrel) => {
+    const barrelLiters = barrel.barrelLiters ?? BARREL_LITERS
+    const needed = neededLitersOf(barrelLiters)
     const parts = barrel.parts.map((part) => {
       const wanted = part.liters * barrel.count
       const given = drawFrom(states.get(part.variety), part.vineyard ?? null, wanted)
@@ -198,9 +201,10 @@ function allocateManual(manualMixed: ManualMixedInput[], states: Map<string, Vin
     return {
       id: barrel.id,
       count: barrel.count,
+      barrelLiters,
       parts,
-      liters: LITERS_PER_BARREL_WITH_TOPPING * barrel.count,
-      toppingLiters: TOPPING_LITERS_PER_BARREL * barrel.count,
+      liters: needed * barrel.count,
+      toppingLiters: (needed - barrelLiters) * barrel.count,
       shortLiters: parts.reduce((sum, part) => sum + part.shortLiters, 0),
     }
   })
