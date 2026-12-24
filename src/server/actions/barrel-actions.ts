@@ -57,13 +57,27 @@ function isDuplicate(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
 }
 
+const REPLACED_NOTE = "הוחלפה בחבית חדשה עם אותו מספר"
+
+// A number held by a barrel marked as being in its last round is free to use again: that barrel is already out of the room's lists,
+// so it is taken out of the stock now and its number goes to the new barrel. A barrel not marked that way keeps its number.
+async function releaseNumberOfRetiredBarrel(tx: Prisma.TransactionClient, number: string, exceptId?: string): Promise<void> {
+  await tx.barrel.updateMany({
+    where: { number, removedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}), yearFlags: { some: { lastRound: true } } },
+    data: { removedAt: new Date(), removalNote: REPLACED_NOTE },
+  })
+}
+
 export async function createBarrel(input: z.input<typeof BarrelFieldsSchema>): Promise<Result<{ id: string }>> {
   await requirePermission("BARRELS")
   const parsed = BarrelFieldsSchema.safeParse(input)
   if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
 
   try {
-    const barrel = await prisma.barrel.create({ data: parsed.data })
+    const barrel = await prisma.$transaction(async (tx) => {
+      await releaseNumberOfRetiredBarrel(tx, parsed.data.number)
+      return tx.barrel.create({ data: parsed.data })
+    })
     revalidatePath(PAGE)
     return ok({ id: barrel.id })
   } catch (error) {
@@ -79,7 +93,10 @@ export async function updateBarrel(input: z.input<typeof UpdateBarrelSchema>): P
 
   const { id, ...data } = parsed.data
   try {
-    await prisma.barrel.update({ where: { id }, data })
+    await prisma.$transaction(async (tx) => {
+      await releaseNumberOfRetiredBarrel(tx, data.number, id)
+      await tx.barrel.update({ where: { id }, data })
+    })
     revalidatePath(PAGE)
     return ok(undefined)
   } catch (error) {
