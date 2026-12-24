@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma"
-import { LITERS_PER_BARREL_WITH_TOPPING, forecastFinalLiters } from "@/lib/barrel-plan"
+import { forecastFinalLiters, neededLitersOf } from "@/lib/barrel-plan"
+import { vineyardKey } from "@/lib/barrel-vineyards"
 import { compareBarrels, stateInYear } from "@/lib/barrel-room"
 import type { BarrelRow, BarrelYearRow, BlockOption, BlockSupply } from "@/lib/barrel-room"
 
@@ -12,6 +13,7 @@ export async function loadBarrels(): Promise<BarrelRow[]> {
         number: barrel.number,
         type: barrel.type,
         year: barrel.year,
+        liters: barrel.liters,
         removed: barrel.removedAt !== null,
         removedOn: barrel.removedAt ? barrel.removedAt.toISOString().slice(0, 10) : null,
         removalNote: barrel.removalNote,
@@ -86,8 +88,8 @@ export async function loadBarrelYears(currentYear: number): Promise<number[]> {
 }
 
 // How much wine a filled barrel takes from the finished wine: what it holds and what is kept aside to top it up.
-function litersOfShare(percent: number): number {
-  return (percent / 100) * LITERS_PER_BARREL_WITH_TOPPING
+function litersOfShare(percent: number, barrelLiters: number): number {
+  return (percent / 100) * neededLitersOf(barrelLiters)
 }
 
 // The finished wine of the year, by block, and what the barrels of that year already took from it. Fresh wine is left
@@ -101,7 +103,7 @@ export async function loadBlockSupply(year: number): Promise<BlockSupply[]> {
       where: { vintageId: vintage.id, blockId: { not: null }, OR: [{ wineType: null }, { wineType: { not: "FRESH" } }] },
       include: { block: { select: { id: true, name: true, variety: true } } },
     }),
-    prisma.barrelFillBlock.findMany({ where: { fill: { year } }, select: { blockId: true, percent: true } }),
+    prisma.barrelFillBlock.findMany({ where: { fill: { year } }, select: { blockId: true, percent: true, fill: { select: { barrel: { select: { liters: true } } } } } }),
   ])
 
   const supply = new Map<string, BlockSupply>()
@@ -120,17 +122,26 @@ export async function loadBlockSupply(year: number): Promise<BlockSupply[]> {
   }
   for (const part of taken) {
     const entry = supply.get(part.blockId)
-    if (entry) entry.usedLiters += litersOfShare(part.percent)
+    if (entry) entry.usedLiters += litersOfShare(part.percent, part.fill.barrel.liters)
   }
   return Array.from(supply.values())
     .map((entry) => ({ ...entry, usedLiters: Math.round(entry.usedLiters * 10) / 10 }))
     .sort((a, b) => a.name.localeCompare(b.name, "he"))
 }
 
-// The wine of the year already in barrels, by variety, for the barrel plan.
-export async function loadInBarrelsByVariety(year: number): Promise<Map<string, number>> {
-  const parts = await prisma.barrelFillBlock.findMany({ where: { fill: { year } }, select: { percent: true, block: { select: { variety: true } } } })
+// The wine of the year already in barrels, for the barrel plan: by variety, and by the vineyard each part was filled from.
+export async function loadInBarrels(year: number): Promise<{ byVariety: Map<string, number>; byVineyard: Map<string, number> }> {
+  const parts = await prisma.barrelFillBlock.findMany({
+    where: { fill: { year } },
+    select: { percent: true, block: { select: { name: true, variety: true } }, fill: { select: { barrel: { select: { liters: true } } } } },
+  })
   const byVariety = new Map<string, number>()
-  for (const part of parts) byVariety.set(part.block.variety, (byVariety.get(part.block.variety) ?? 0) + litersOfShare(part.percent))
-  return byVariety
+  const byVineyard = new Map<string, number>()
+  for (const part of parts) {
+    const liters = litersOfShare(part.percent, part.fill.barrel.liters)
+    byVariety.set(part.block.variety, (byVariety.get(part.block.variety) ?? 0) + liters)
+    const key = vineyardKey(part.block.variety, part.block.name)
+    byVineyard.set(key, (byVineyard.get(key) ?? 0) + liters)
+  }
+  return { byVariety, byVineyard }
 }

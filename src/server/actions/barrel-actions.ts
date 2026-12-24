@@ -6,8 +6,10 @@ import { z } from "zod"
 import { prisma } from "@/lib/prisma"
 import {
   MAX_BARREL_NUMBER_LENGTH,
+  MAX_BARREL_LITERS,
   MAX_BARREL_TYPE_LENGTH,
   MAX_BARREL_YEAR,
+  MIN_BARREL_LITERS,
   MIN_BARREL_YEAR,
   normalizeText,
 } from "@/lib/barrel-room"
@@ -33,6 +35,11 @@ const BarrelFieldsSchema = z.object({
     .int("השנה צריכה להיות מספר שלם")
     .min(MIN_BARREL_YEAR, "השנה אינה תקינה")
     .max(MAX_BARREL_YEAR, "השנה אינה תקינה"),
+  liters: z
+    .number({ invalid_type_error: "יש להזין את גודל החבית" })
+    .int("גודל החבית צריך להיות מספר שלם")
+    .min(MIN_BARREL_LITERS, "גודל החבית קטן מדי")
+    .max(MAX_BARREL_LITERS, "גודל החבית גדול מדי"),
 })
 
 const UpdateBarrelSchema = z.intersection(BarrelFieldsSchema, z.object({ id: z.string().min(1) }))

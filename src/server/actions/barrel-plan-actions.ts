@@ -27,6 +27,7 @@ const MixedSchema = z.object({
     .array(
       z.object({
         variety: VarietySchema,
+        blockId: z.string().min(1).nullish(),
         liters: z.number().int("הכמות צריכה להיות מספר שלם").min(1, "הכמות של כל זן צריכה להיות גדולה מאפס").max(LITERS_PER_BARREL_WITH_TOPPING, "הכמות גבוהה מחבית שלמה"),
       }),
     )
@@ -44,11 +45,27 @@ const AssignSchema = z
   })
   .refine((value) => (value.variety === undefined) !== (value.mixedId === undefined), "יש לבחור זן או חבית מעורבת")
 
-function checkParts(parts: { variety: string; liters: number }[]): string | null {
-  if (new Set(parts.map((part) => part.variety)).size !== parts.length) return "זן מופיע יותר מפעם אחת בחבית"
+type PartInput = { variety: string; blockId?: string | null; liters: number }
+
+function checkParts(parts: PartInput[]): string | null {
+  if (new Set(parts.map((part) => `${part.variety}\u0001${part.blockId ?? ""}`)).size !== parts.length) return "אותו זן וכרם מופיעים יותר מפעם אחת בחבית"
   const total = parts.reduce((sum, part) => sum + part.liters, 0)
   if (total !== LITERS_PER_BARREL_WITH_TOPPING) return `סכום הליטרים בחבית צריך להיות ${LITERS_PER_BARREL_WITH_TOPPING}, כולל היין למילוי`
   return null
+}
+
+// A part tied to a vineyard must name a vineyard that grows the variety of the part.
+async function checkVineyards(parts: PartInput[]): Promise<string | null> {
+  const ids = Array.from(new Set(parts.flatMap((part) => (part.blockId ? [part.blockId] : []))))
+  if (ids.length === 0) return null
+  const blocks = await prisma.vineyardBlock.findMany({ where: { id: { in: ids } }, select: { id: true, variety: true } })
+  const varietyOf = new Map(blocks.map((block) => [block.id, block.variety]))
+  const wrong = parts.some((part) => part.blockId && varietyOf.get(part.blockId) !== part.variety)
+  return wrong ? "הכרם שנבחר לא מגדל את הזן הזה" : null
+}
+
+function toPartData(parts: PartInput[]): { variety: string; blockId: string | null; liters: number }[] {
+  return parts.map((part) => ({ variety: part.variety, blockId: part.blockId ?? null, liters: part.liters }))
 }
 
 function isDuplicate(error: unknown): boolean {
@@ -96,12 +113,12 @@ export async function createManualMixedBarrel(input: z.input<typeof MixedSchema>
   await requirePermission("HARVEST")
   const parsed = MixedSchema.safeParse(input)
   if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
-  const problem = checkParts(parsed.data.parts)
+  const problem = checkParts(parsed.data.parts) ?? (await checkVineyards(parsed.data.parts))
   if (problem) return err({ code: "VALIDATION", message: problem })
 
   try {
     const barrel = await prisma.manualMixedBarrel.create({
-      data: { vintageId: parsed.data.vintageId, count: parsed.data.count, parts: { create: parsed.data.parts } },
+      data: { vintageId: parsed.data.vintageId, count: parsed.data.count, parts: { create: toPartData(parsed.data.parts) } },
     })
     revalidatePath(PAGE)
     return ok({ id: barrel.id })
@@ -114,14 +131,14 @@ export async function updateManualMixedBarrel(input: z.input<typeof UpdateMixedS
   await requirePermission("HARVEST")
   const parsed = UpdateMixedSchema.safeParse(input)
   if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
-  const problem = checkParts(parsed.data.parts)
+  const problem = checkParts(parsed.data.parts) ?? (await checkVineyards(parsed.data.parts))
   if (problem) return err({ code: "VALIDATION", message: problem })
 
   const { id, count, parts } = parsed.data
   try {
     await prisma.$transaction(async (tx) => {
       await tx.manualMixedBarrelPart.deleteMany({ where: { mixedId: id } })
-      await tx.manualMixedBarrel.update({ where: { id }, data: { count, parts: { create: parts } } })
+      await tx.manualMixedBarrel.update({ where: { id }, data: { count, parts: { create: toPartData(parts) } } })
     })
     revalidatePath(PAGE)
     return ok(undefined)

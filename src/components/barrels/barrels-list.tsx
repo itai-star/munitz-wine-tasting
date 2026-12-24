@@ -5,11 +5,19 @@ import { useRouter } from "next/navigation"
 import { removeBarrelFromStock } from "@/server/actions/barrel-actions"
 import { BarrelFlagToggles } from "@/components/barrels/barrel-flag-toggles"
 import { useBarrelEditor } from "@/components/barrels/barrel-editor"
+import { BARREL_LITERS } from "@/lib/barrel-plan"
 import { formatPercent } from "@/lib/barrel-wine"
+import { BarrelIcon } from "@/components/finished-wine/barrel-parts"
 import type { BarrelTestRow, BarrelYearRow } from "@/lib/barrel-room"
 
 type Filter = "all" | "withWine" | "noWine" | "left"
 
+const WINE_COLOR = "#722F37"
+
+// The icon grows with the size of the barrel, a little slower than the volume so a large barrel still fits its card.
+function iconScale(liters: number): number {
+  return Math.pow(liters / BARREL_LITERS, 0.6)
+}
 const chip = "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold transition-colors"
 
 function dayText(day: string): string {
@@ -118,13 +126,21 @@ export function BarrelsList({ rows, year }: { rows: BarrelYearRow[]; year: numbe
             return (
               <li key={row.id} className="flex flex-col rounded-xl border border-stone-200 bg-white p-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-lg font-extrabold text-stone-900">
-                      חבית <bdi>{row.number}</bdi>
-                    </p>
-                    <p className="text-sm font-semibold text-stone-600 break-words">
-                      {row.type} · שנת חבית <bdi>{row.year}</bdi>
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex shrink-0 items-center justify-center" style={{ width: Math.max(56, 44 * iconScale(row.liters) + 4) }} title={`${row.liters} ליטר`}>
+                      <BarrelIcon colors={[WINE_COLOR]} scale={iconScale(row.liters)} large />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-lg font-extrabold text-stone-900">
+                        חבית <bdi>{row.number}</bdi>
+                      </p>
+                      <p className="text-sm font-semibold text-stone-600 break-words">
+                        {row.type} · שנת חבית <bdi>{row.year}</bdi>
+                      </p>
+                      <p className="text-sm font-bold text-stone-700">
+                        <bdi>{row.liters}</bdi> ליטר{row.liters === BARREL_LITERS ? " (סטנדרטית)" : ""}
+                      </p>
+                    </div>
                   </div>
                   <StatePill row={row} />
                 </div>

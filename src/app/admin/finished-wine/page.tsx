@@ -93,6 +93,7 @@ export default async function FinishedWinePage({
         vintageYear={selectedVintage.year}
         freshEntries={freshAllocations.map((entry) => ({ id: entry.id, variety: entry.variety, liters: entry.liters }))}
         inBarrels={Array.from(planInput.inBarrels, ([variety, liters]) => ({ variety, liters }))}
+        inBarrelsByVineyard={Array.from(planInput.inBarrelsByVineyard, ([key, liters]) => ({ key, liters }))}
         records={planInput.tanks}
         combinations={planInput.combinations}
         manualMixed={planInput.manualMixed}

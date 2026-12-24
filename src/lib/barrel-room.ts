@@ -5,6 +5,8 @@ export type BarrelRow = {
   number: string
   type: string
   year: number
+  // What the barrel holds, in liters.
+  liters: number
   removed: boolean
   // The day the barrel left the stock, "YYYY-MM-DD".
   removedOn: string | null
@@ -15,6 +17,8 @@ export const MIN_BARREL_YEAR = 1950
 export const MAX_BARREL_YEAR = 2100
 export const MAX_BARREL_NUMBER_LENGTH = 20
 export const MAX_BARREL_TYPE_LENGTH = 60
+export const MIN_BARREL_LITERS = 50
+export const MAX_BARREL_LITERS = 1000
 
 export function normalizeText(value: string): string {
   return value.replace(/\s+/g, " ").trim()

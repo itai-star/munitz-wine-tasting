@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { assignPlannedBarrel, unassignPlannedBarrel } from "@/server/actions/barrel-plan-actions"
+import { BARREL_LITERS, neededLitersOf } from "@/lib/barrel-plan"
 import type { BarrelRow } from "@/lib/barrel-room"
 import type { Result } from "@/types"
 
@@ -21,7 +22,7 @@ export type AssignmentGroup = {
 const selectClass = "min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-base focus:border-wine focus:ring-2 focus:ring-wine/20 outline-none"
 
 function optionText(barrel: BarrelRow): string {
-  return `חבית ${barrel.number} · ${barrel.type} · שנת ${barrel.year}`
+  return `חבית ${barrel.number} · ${barrel.type} · שנת ${barrel.year} · ${barrel.liters} ליטר`
 }
 
 function AssignedChip({ item, busy, onRemove }: { item: AssignedBarrel; busy: boolean; onRemove: () => void }) {
@@ -40,6 +41,12 @@ function AssignedChip({ item, busy, onRemove }: { item: AssignedBarrel; busy: bo
           <dt className="font-semibold text-stone-600">שנה:</dt>
           <dd className="font-bold text-stone-900">
             <bdi>{barrel.year}</bdi>
+          </dd>
+        </div>
+        <div className="flex gap-1">
+          <dt className="font-semibold text-stone-600">גודל:</dt>
+          <dd className="font-bold text-stone-900">
+            <bdi>{barrel.liters}</bdi> ליטר{barrel.liters !== BARREL_LITERS && <> (נדרשים <bdi>{neededLitersOf(barrel.liters)}</bdi>)</>}
           </dd>
         </div>
         {barrel.removed && <dd className="font-bold text-amber-800">הוצאה מהמלאי</dd>}

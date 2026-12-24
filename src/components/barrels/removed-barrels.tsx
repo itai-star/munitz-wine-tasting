@@ -19,7 +19,7 @@ export function RemovedBarrels({ barrels }: { barrels: BarrelRow[] }) {
               חבית <bdi>{barrel.number}</bdi>
             </span>
             <span className="text-sm font-semibold text-stone-600">
-              {barrel.type} · שנת חבית <bdi>{barrel.year}</bdi>
+              {barrel.type} · שנת חבית <bdi>{barrel.year}</bdi> · <bdi>{barrel.liters}</bdi> ליטר
             </span>
             <span className="text-sm font-semibold text-amber-900">
               הוצאה ב-<bdi>{barrel.removedOn?.split("-").reverse().join(".")}</bdi>

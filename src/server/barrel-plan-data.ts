@@ -1,15 +1,16 @@
 import { prisma } from "@/lib/prisma"
 import { planBarrels } from "@/lib/barrel-plan"
 import type { BarrelCombination, BarrelPlan, BarrelRecord, ManualMixedInput } from "@/lib/barrel-plan"
-import { loadInBarrelsByVariety } from "@/server/barrels-data"
+import { loadInBarrels } from "@/server/barrels-data"
 
-export type PlanTank = BarrelRecord & { id: string; tank: string; vineyard: string | null }
+export type PlanTank = BarrelRecord & { id: string; tank: string; vineyard: string | null; blockId: string | null }
 
 export type BarrelPlanInput = {
   tanks: PlanTank[]
   combinations: BarrelCombination[]
   freshByVariety: Map<string, number>
   inBarrels: Map<string, number>
+  inBarrelsByVineyard: Map<string, number>
   manualMixed: ManualMixedInput[]
 }
 
@@ -20,8 +21,8 @@ export async function loadBarrelPlanInput(vintage: { id: string; year: number })
     prisma.finishedWine.findMany({ where: { vintageId: vintage.id }, include: { block: true, freshPortion: true }, orderBy: { createdAt: "desc" } }),
     prisma.barrelCombination.findMany({ orderBy: { createdAt: "asc" }, include: { varieties: { orderBy: { variety: "asc" } } } }),
     prisma.freshAllocation.findMany({ where: { vintageId: vintage.id } }),
-    loadInBarrelsByVariety(vintage.year),
-    prisma.manualMixedBarrel.findMany({ where: { vintageId: vintage.id }, orderBy: { createdAt: "asc" }, include: { parts: { orderBy: { variety: "asc" } } } }),
+    loadInBarrels(vintage.year),
+    prisma.manualMixedBarrel.findMany({ where: { vintageId: vintage.id }, orderBy: { createdAt: "asc" }, include: { parts: { orderBy: { variety: "asc" }, include: { block: { select: { name: true } } } } } }),
   ])
 
   return {
@@ -33,17 +34,18 @@ export async function loadBarrelPlanInput(vintage: { id: string; year: number })
     })),
     combinations: stored.map((combination) => ({ id: combination.id, varieties: combination.varieties.map((entry) => entry.variety) })),
     freshByVariety: new Map(fresh.map((entry) => [entry.variety, entry.liters])),
-    inBarrels,
+    inBarrels: inBarrels.byVariety,
+    inBarrelsByVineyard: inBarrels.byVineyard,
     manualMixed: manual.map((barrel) => ({
       id: barrel.id,
       count: barrel.count,
-      parts: barrel.parts.map((part) => ({ variety: part.variety, liters: part.liters })),
+      parts: barrel.parts.map((part) => ({ variety: part.variety, vineyard: part.block?.name ?? null, liters: part.liters })),
     })),
   }
 }
 
 export function planFromInput(input: BarrelPlanInput): BarrelPlan {
-  return planBarrels(input.tanks, input.combinations, input.freshByVariety, input.inBarrels, input.manualMixed)
+  return planBarrels(input.tanks, input.combinations, input.freshByVariety, input.inBarrels, input.manualMixed, input.inBarrelsByVineyard)
 }
 
 export type PlannedAssignment = { id: string; barrelId: string; variety: string | null; mixedId: string | null }

@@ -11,6 +11,7 @@ import {
 } from "@/server/actions/barrel-actions"
 import { BarrelTestsDialog } from "@/components/barrels/barrel-tests-dialog"
 import { BarrelWineDialog } from "@/components/barrels/barrel-wine-dialog"
+import { BARREL_LITERS, TOPPING_LITERS_PER_BARREL, neededLitersOf } from "@/lib/barrel-plan"
 import type { BarrelRow, BarrelYearRow, BlockSupply } from "@/lib/barrel-room"
 import type { Result } from "@/types"
 
@@ -77,6 +78,8 @@ function BarrelDialog({ state, knownTypes, onClose }: { state: EditorState & { m
   const [number, setNumber] = useState(existing?.number ?? "")
   const [type, setType] = useState(existing?.type ?? "")
   const [year, setYear] = useState(existing ? String(existing.year) : "")
+  const [standard, setStandard] = useState(existing ? existing.liters === BARREL_LITERS : true)
+  const [liters, setLiters] = useState(existing ? String(existing.liters) : "")
   const [removing, setRemoving] = useState(false)
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
@@ -106,7 +109,7 @@ function BarrelDialog({ state, knownTypes, onClose }: { state: EditorState & { m
 
   function save(event: React.FormEvent): void {
     event.preventDefault()
-    const fields = { number, type, year: Number(year) }
+    const fields = { number, type, year: Number(year), liters: standard ? BARREL_LITERS : Number(liters) }
     void run(() => (existing ? updateBarrel({ id: existing.id, ...fields }) : createBarrel(fields)))
   }
 
@@ -161,6 +164,41 @@ function BarrelDialog({ state, knownTypes, onClose }: { state: EditorState & { m
             שנה *
           </label>
           <input id="barrel-year" type="number" inputMode="numeric" className={inputClass} value={year} onChange={(event) => setYear(event.target.value)} required />
+        </div>
+        <div className="space-y-2">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base font-bold text-stone-900" htmlFor="barrel-standard">
+            <input
+              id="barrel-standard"
+              type="checkbox"
+              className="h-5 w-5 accent-wine"
+              checked={standard}
+              onChange={(event) => setStandard(event.target.checked)}
+            />
+            חבית סטנדרטית ({BARREL_LITERS} ליטר, נדרשים {neededLitersOf(BARREL_LITERS)} ליטר יין)
+          </label>
+          {!standard && (
+            <div>
+              <label className={labelClass} htmlFor="barrel-liters">
+                גודל החבית בליטרים *
+              </label>
+              <input
+                id="barrel-liters"
+                type="number"
+                inputMode="numeric"
+                min={50}
+                max={1000}
+                className={inputClass}
+                value={liters}
+                onChange={(event) => setLiters(event.target.value)}
+                required
+              />
+              {Number(liters) > 0 && (
+                <p className="mt-1 text-sm font-semibold text-stone-600">
+                  נדרשים <bdi>{neededLitersOf(Number(liters))}</bdi> ליטר יין לחבית הזו, מהם <bdi>{neededLitersOf(Number(liters)) - Number(liters)}</bdi> למילוי. היחס בין {TOPPING_LITERS_PER_BARREL} ל-{BARREL_LITERS} נשמר.
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

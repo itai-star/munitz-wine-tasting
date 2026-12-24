@@ -158,12 +158,21 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
 
   let number = 0
   for (const entry of plan.varieties) {
-    for (let index = 0; index < entry.barrels; index += 1) {
+    const barrels = [
+      ...entry.vineyards.flatMap((vineyard) =>
+        Array.from({ length: vineyard.pureBarrels }, () => ({ type: "זן אחד", content: `${entry.variety} · ${vineyard.name}` })),
+      ),
+      ...entry.blends.map((blend) => ({
+        type: "זן אחד, כמה כרמים",
+        content: `${entry.variety} · ${blend.parts.map((part) => `${part.vineyard} ${part.liters}`).join(" + ")}`,
+      })),
+    ]
+    for (const barrel of barrels) {
       number += 1
       sheet.addRow([
         number,
-        "זן אחד",
-        entry.variety,
+        barrel.type,
+        barrel.content,
         BARREL_LITERS,
         TOPPING_LITERS_PER_BARREL,
         ...varieties.map((variety) => (variety === entry.variety ? LITERS_PER_BARREL_WITH_TOPPING : null)),
@@ -174,13 +183,13 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
     for (let index = 0; index < entry.count; index += 1) {
       number += 1
       const litersOf = (variety: string): number | null => {
-        const part = entry.parts.find((candidate) => candidate.variety === variety)
-        return part ? part.perBarrelLiters : null
+        const shares = entry.parts.filter((candidate) => candidate.variety === variety)
+        return shares.length > 0 ? shares.reduce((sum, part) => sum + part.perBarrelLiters, 0) : null
       }
       sheet.addRow([
         number,
         "מעורבת, הרכב ידני",
-        entry.parts.map((part) => `${part.variety} ${part.perBarrelLiters}`).join(" + "),
+        entry.parts.map((part) => `${part.vineyard ? `${part.variety} ${part.vineyard}` : part.variety} ${part.perBarrelLiters}`).join(" + "),
         BARREL_LITERS,
         TOPPING_LITERS_PER_BARREL,
         ...varieties.map(litersOf),
@@ -208,7 +217,7 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
     ...varieties.map((variety) => {
       const pure = (plan.varieties.find((entry) => entry.variety === variety)?.barrels ?? 0) * LITERS_PER_BARREL_WITH_TOPPING
       const mixed = plan.mixedBarrelList.reduce((sum, barrel) => sum + (barrel.draws.find((draw) => draw.variety === variety)?.liters ?? 0), 0)
-      const manual = plan.manual.reduce((sum, entry) => sum + (entry.parts.find((part) => part.variety === variety)?.liters ?? 0), 0)
+      const manual = plan.manual.reduce((sum, entry) => sum + entry.parts.filter((part) => part.variety === variety).reduce((inner, part) => inner + part.liters, 0), 0)
       return pure + mixed + manual
     }),
   ])

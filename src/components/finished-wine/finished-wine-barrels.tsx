@@ -12,13 +12,15 @@ import type { BarrelRow as BarrelRoomRow } from "@/lib/barrel-room"
 import type { PlanTank, PlannedAssignment } from "@/server/barrel-plan-data"
 import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import { Card, Kpi } from "@/components/sales/sales-parts"
-import { BarrelRow, barrelsText, colorsByVariety, litersText } from "@/components/finished-wine/barrel-parts"
+import { BarrelIcons, barrelsText, colorsByVariety, litersText, paler } from "@/components/finished-wine/barrel-parts"
+import type { BarrelItem } from "@/components/finished-wine/barrel-parts"
 import { BarrelCombinationsEditor } from "@/components/finished-wine/barrel-combinations-editor"
 import { BarrelLeftovers } from "@/components/finished-wine/barrel-leftovers"
 import { FreshAllocationsEditor } from "@/components/finished-wine/fresh-allocations-editor"
 import type { FreshEntry } from "@/components/finished-wine/fresh-allocations-editor"
 import { FreshTankEditor } from "@/components/finished-wine/fresh-tank-editor"
 import { ManualMixedBarrels } from "@/components/finished-wine/manual-mixed-barrels"
+import type { VineyardOption } from "@/components/finished-wine/manual-mixed-barrels"
 import { BarrelAssignments } from "@/components/finished-wine/barrel-assignments"
 import type { AssignmentGroup } from "@/components/finished-wine/barrel-assignments"
 
@@ -39,6 +41,17 @@ function StatusBadge({ plan }: { plan: BarrelPlan }) {
 
 function missingText(leftover: number): string {
   return `חסרים ${(LITERS_PER_BARREL_WITH_TOPPING - leftover).toLocaleString("he-IL")} ליטר לחבית נוספת`
+}
+
+// One icon for each barrel of the variety, each saying where its grapes came from: a vineyard's own barrels, and the barrels
+// blended from the leftovers of several vineyards of the variety.
+function varietyBarrelItems(entry: VarietyBarrels, color: string): BarrelItem[] {
+  const own = entry.vineyards.flatMap((vineyard) => Array.from({ length: vineyard.pureBarrels }, () => ({ colors: [color], label: vineyard.name })))
+  const blended = entry.blends.map((blend) => ({
+    colors: blend.parts.map((_, index) => (index % 2 === 0 ? color : paler(color))),
+    label: blend.parts.map((part) => part.vineyard).join(" + "),
+  }))
+  return [...own, ...blended]
 }
 
 function VarietyRow({ entry, color }: { entry: VarietyBarrels; color: string }) {
@@ -72,8 +85,25 @@ function VarietyRow({ entry, color }: { entry: VarietyBarrels; color: string }) 
       )}
       {entry.barrels > 0 && (
         <div className="mt-3">
-          <BarrelRow count={entry.barrels} colors={[color]} />
+          <BarrelIcons items={varietyBarrelItems(entry, color)} />
+          {entry.blends.length > 0 && (
+            <p className="mt-2 text-sm font-semibold text-stone-600">
+              חביות עם כמה כרמים הן הרכב אוטומטי מהשאריות של כרמי הזן. אפשר להחליט ידנית איזה כרם הולך עם איזה, בחלק &quot;חביות מעורבות, הרכב ידני&quot;.
+            </p>
+          )}
         </div>
+      )}
+      {entry.vineyards.length > 1 && (
+        <ul className="mt-3 space-y-1 text-sm">
+          {entry.vineyards.map((vineyard) => (
+            <li key={vineyard.name} className="flex flex-wrap justify-between gap-x-3">
+              <span className="font-bold text-stone-800">{vineyard.name}</span>
+              <span className="font-semibold text-stone-600">
+                <bdi>{litersText(vineyard.liters)}</bdi> · {vineyard.pureBarrels > 0 ? barrelsText(vineyard.pureBarrels) : "אין חבית שלמה"}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div className="flex justify-between gap-3">
@@ -110,7 +140,7 @@ function MixedRow({ entry, colors }: { entry: MixedBarrels; colors: Map<string, 
       {entry.barrels > 0 && (
         <>
           <div className="mt-3">
-            <BarrelRow count={entry.barrels} colors={paint} />
+            <BarrelIcons items={Array.from({ length: entry.barrels }, () => ({ colors: paint, label: names.join(" + ") }))} />
           </div>
           <ul className="mt-3 flex flex-wrap gap-2">
             {entry.drawn.map((part) => (
@@ -176,6 +206,7 @@ export function FinishedWineBarrels({
   allVarieties,
   freshEntries,
   inBarrels,
+  inBarrelsByVineyard,
   manualMixed,
   allBarrels,
   assignments,
@@ -187,6 +218,7 @@ export function FinishedWineBarrels({
   allVarieties: string[]
   freshEntries: FreshEntry[]
   inBarrels: { variety: string; liters: number }[]
+  inBarrelsByVineyard: { key: string; liters: number }[]
   manualMixed: ManualMixedInput[]
   allBarrels: BarrelRoomRow[]
   assignments: PlannedAssignment[]
@@ -197,7 +229,15 @@ export function FinishedWineBarrels({
     new Map(freshEntries.map((entry) => [entry.variety, entry.liters])),
     new Map(inBarrels.map((entry) => [entry.variety, entry.liters])),
     manualMixed,
+    new Map(inBarrelsByVineyard.map((entry) => [entry.key, entry.liters])),
   )
+  const vineyardsByVariety: Record<string, VineyardOption[]> = {}
+  for (const record of records) {
+    if (record.wineType !== "RED" || !record.variety || !record.blockId || !record.vineyard) continue
+    const options = vineyardsByVariety[record.variety] ?? []
+    if (!options.some((option) => option.id === record.blockId)) options.push({ id: record.blockId, name: record.vineyard })
+    vineyardsByVariety[record.variety] = options.sort((a, b) => a.name.localeCompare(b.name, "he"))
+  }
   const colors = colorsByVariety([...allVarieties, ...plan.varieties.map((entry) => entry.variety)])
   const redTanks = records
     .filter((record) => record.wineType === "RED" && record.variety)
@@ -299,6 +339,7 @@ export function FinishedWineBarrels({
             vintageId={vintageId}
             barrels={plan.manual}
             varieties={Array.from(colors.keys())}
+            vineyardsByVariety={vineyardsByVariety}
             colors={Object.fromEntries(colors)}
           />
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { setBarrelWine } from "@/server/actions/barrel-wine-actions"
-import { LITERS_PER_BARREL_WITH_TOPPING } from "@/lib/barrel-plan"
+import { neededLitersOf } from "@/lib/barrel-plan"
 import { formatPercent, validateShares } from "@/lib/barrel-wine"
 import type { BarrelYearRow, BlockSupply } from "@/lib/barrel-room"
 
@@ -16,8 +16,8 @@ function litersText(value: number): string {
   return `${Math.round(value).toLocaleString("he-IL")} ליטר`
 }
 
-function litersOfShare(percent: number): number {
-  return (percent / 100) * LITERS_PER_BARREL_WITH_TOPPING
+function litersOfShare(percent: number, barrelLiters: number): number {
+  return (percent / 100) * neededLitersOf(barrelLiters)
 }
 
 // Sets the wine of a barrel for a year. By hand the wine can only come from the finished wine of that year: the blocks
@@ -45,7 +45,7 @@ export function BarrelWineDialog({ row, year, supply, onClose }: { row: BarrelYe
     ...supply,
     ...row.parts.filter((part) => !supplyOf.has(part.blockId)).map((part) => ({ id: part.blockId, name: part.blockName, variety: part.variety, forecastLiters: 0, usedLiters: 0 })),
   ]
-  const ownLiters = new Map(row.parts.map((part) => [part.blockId, litersOfShare(part.percent)]))
+  const ownLiters = new Map(row.parts.map((part) => [part.blockId, litersOfShare(part.percent, row.liters)]))
 
   const chosen = lines.filter((line) => line.blockId !== "")
   const total = lines.reduce((sum, line) => sum + (Number(line.percent) || 0), 0)
@@ -112,7 +112,7 @@ export function BarrelWineDialog({ row, year, supply, onClose }: { row: BarrelYe
         ) : (
           <>
             <p className="text-sm text-stone-600">
-              היין בחבית יכול להיות רק מהיין המוכן של שנת {year}. כל חבית שמולאה מורידה מהיין המוכן {LITERS_PER_BARREL_WITH_TOPPING} ליטר: 225 בחבית ו-15 שנשמרים למילוי. כשהיין
+              היין בחבית יכול להיות רק מהיין המוכן של שנת {year}. כל חבית שמולאה מורידה מהיין המוכן {neededLitersOf(row.liters)} ליטר: {row.liters} בחבית ו-{neededLitersOf(row.liters) - row.liters} שנשמרים למילוי. כשהיין
               הוא שילוב של כמה כרמים, מוסיפים שורה לכל כרם עם האחוז שלו, והאחוזים צריכים להסתכם ב-100.
             </p>
 
@@ -125,7 +125,7 @@ export function BarrelWineDialog({ row, year, supply, onClose }: { row: BarrelYe
             <ul className="space-y-3">
               {lines.map((line, index) => {
                 const block = supplyOf.get(line.blockId)
-                const takes = litersOfShare(Number(line.percent) || 0)
+                const takes = litersOfShare(Number(line.percent) || 0, row.liters)
                 const free = block ? block.forecastLiters - (block.usedLiters - (ownLiters.get(line.blockId) ?? 0)) : null
                 return (
                   <li key={index} className="rounded-xl border border-stone-200 p-3">

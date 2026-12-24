@@ -135,6 +135,7 @@ model VineyardBlock {
   finishedWines FinishedWine[]
   stations      EcowittStation[]
   barrelParts   BarrelFillBlock[]
+  manualParts   ManualMixedBarrelPart[]
 }
 
 model RipenessSample {
@@ -698,12 +699,16 @@ model ManualMixedBarrelPart {
   id      String @id @default(cuid())
   mixedId String
   variety String
+  // The vineyard the wine comes from, when the part is tied to one; without it the part comes from the variety as a whole.
+  blockId String?
   // Liters of the variety in one barrel of the mix.
   liters  Int
 
   mixed ManualMixedBarrel @relation(fields: [mixedId], references: [id], onDelete: Cascade)
+  block VineyardBlock?    @relation(fields: [blockId], references: [id], onDelete: SetNull)
 
-  @@unique([mixedId, variety])
+  @@unique([mixedId, variety, blockId])
+  @@index([blockId])
 }
 
 // A real barrel from the barrel room chosen for a planned barrel of the vintage: one of the pure barrels of a variety,
@@ -732,6 +737,8 @@ model Barrel {
   number      String
   type        String
   year        Int
+  // What the barrel holds. A standard barrel is 225 liters and needs 240 with its topping wine; other sizes keep that ratio.
+  liters      Int       @default(225)
   removedAt   DateTime?
   removalNote String?
   createdAt   DateTime  @default(now())

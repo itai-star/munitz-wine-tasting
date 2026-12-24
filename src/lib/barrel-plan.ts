@@ -1,5 +1,7 @@
 import { mixLeftovers } from "@/lib/barrel-mixing"
 import type { MixedBarrelDraw } from "@/lib/barrel-mixing"
+import { NO_VINEYARD, splitVariety, takeProportionally, vineyardKey } from "@/lib/barrel-vineyards"
+import type { BlendBarrel, VineyardBarrels, VineyardState } from "@/lib/barrel-vineyards"
 
 export const BARREL_LITERS = 225
 // Every barrel needs this much wine kept outside the barrels, to top it up while it ages.
@@ -8,9 +10,16 @@ export const LITERS_PER_BARREL_WITH_TOPPING = BARREL_LITERS + TOPPING_LITERS_PER
 // From the liters after pressing to the final liters, the winery expects to lose this share.
 export const EXPECTED_LOSS_PERCENT = 12
 
+// A barrel of another size keeps the same ratio between what it holds and the wine it needs: a 225 liter barrel needs 240.
+export function neededLitersOf(barrelLiters: number): number {
+  return Math.round((barrelLiters * LITERS_PER_BARREL_WITH_TOPPING) / BARREL_LITERS)
+}
+
 export type BarrelRecord = {
   // Liters taken out of this tank by hand to be bottled as fresh; they need no barrel.
   freshLiters?: number
+  // The vineyard the tank's grapes came from, so a barrel can say where its wine began.
+  vineyard?: string | null
   variety: string | null
   wineType: string | null
   litersAfterPressing: number | null
@@ -44,16 +53,20 @@ export type VarietyBarrels = {
   mixedLiters: number
   remainingLiters: number
   inMixedPool: boolean
+  // Where the variety's barrels come from: each vineyard's own barrels, and the barrels blended from several vineyards.
+  vineyards: VineyardBarrels[]
+  blends: BlendBarrel[]
 }
 
 // A mixed barrel whose make-up was set by hand: the liters of each variety in one barrel, and how many such barrels there are.
-export type ManualMixedInput = { id: string; count: number; parts: { variety: string; liters: number }[] }
+// A part may name the vineyard of the variety it comes from; without one it comes from the variety as a whole.
+export type ManualMixedInput = { id: string; count: number; parts: { variety: string; vineyard?: string | null; liters: number }[] }
 
 export type ManualMixedResult = {
   id: string
   count: number
   // The liters a barrel is meant to hold of the variety, what all the barrels got from it, and what it could not give.
-  parts: { variety: string; perBarrelLiters: number; liters: number; shortLiters: number }[]
+  parts: { variety: string; vineyard: string | null; perBarrelLiters: number; liters: number; shortLiters: number }[]
   // Liters of the barrels, with the wine kept aside to top them up, and what the varieties could not give.
   liters: number
   toppingLiters: number
@@ -124,7 +137,13 @@ function barrelsFor(liters: number): { barrels: number; leftover: number } {
   return { barrels, leftover: liters - barrels * LITERS_PER_BARREL_WITH_TOPPING }
 }
 
-type VarietyTotals = { liters: number; freshFromTanksLiters: number; tanks: number; tanksAtLastStage: number }
+type VarietyTotals = {
+  liters: number
+  freshFromTanksLiters: number
+  tanks: number
+  tanksAtLastStage: number
+  vineyards: Map<string, VineyardState>
+}
 
 function totalsByVariety(records: BarrelRecord[]): { totals: Map<string, VarietyTotals>; withoutVariety: number } {
   const totals = new Map<string, VarietyTotals>()
@@ -134,10 +153,17 @@ function totalsByVariety(records: BarrelRecord[]): { totals: Map<string, Variety
       withoutVariety += 1
       continue
     }
-    const entry = totals.get(record.variety) ?? { liters: 0, freshFromTanksLiters: 0, tanks: 0, tanksAtLastStage: 0 }
+    const entry = totals.get(record.variety) ?? { liters: 0, freshFromTanksLiters: 0, tanks: 0, tanksAtLastStage: 0, vineyards: new Map<string, VineyardState>() }
     const forecast = forecastFinalLiters(record) ?? 0
     entry.liters += forecast
-    entry.freshFromTanksLiters += Math.min(Math.max(record.freshLiters ?? 0, 0), forecast)
+    const tankFresh = Math.min(Math.max(record.freshLiters ?? 0, 0), forecast)
+    entry.freshFromTanksLiters += tankFresh
+    const name = record.vineyard?.trim() || NO_VINEYARD
+    const source = entry.vineyards.get(name) ?? { name, forecast: 0, tankFresh: 0, avail: 0 }
+    source.forecast += forecast
+    source.tankFresh += tankFresh
+    source.avail += forecast - tankFresh
+    entry.vineyards.set(name, source)
     entry.tanks += 1
     if (record.litersAfterSecondRacking != null) entry.tanksAtLastStage += 1
     totals.set(record.variety, entry)
@@ -145,15 +171,29 @@ function totalsByVariety(records: BarrelRecord[]): { totals: Map<string, Variety
   return { totals, withoutVariety }
 }
 
-// Barrels set by hand take their wine first, in the order they were made. A variety that cannot give all of what a barrel asks
-// for gives what it has, and the barrel shows how much is short.
-function allocateManual(manualMixed: ManualMixedInput[], available: Map<string, number>): ManualMixedResult[] {
+// Takes liters out of a variety. A part tied to a vineyard takes from that vineyard alone; one that is not takes from all the
+// vineyards of the variety in proportion to what each has left.
+function drawFrom(states: VineyardState[] | undefined, vineyard: string | null, wanted: number): number {
+  if (!states) return 0
+  if (vineyard) {
+    const source = states.find((candidate) => candidate.name === vineyard)
+    const given = Math.min(wanted, Math.max(source?.avail ?? 0, 0))
+    if (source) source.avail -= given
+    return given
+  }
+  const taken = takeProportionally(states.map((source) => source.avail), wanted)
+  states.forEach((source, index) => (source.avail -= taken[index]))
+  return taken.reduce((sum, value) => sum + value, 0)
+}
+
+// Barrels set by hand take their wine first, in the order they were made. A variety or vineyard that cannot give all of what a
+// barrel asks for gives what it has, and the barrel shows how much is short.
+function allocateManual(manualMixed: ManualMixedInput[], states: Map<string, VineyardState[]>): ManualMixedResult[] {
   return manualMixed.map((barrel) => {
     const parts = barrel.parts.map((part) => {
       const wanted = part.liters * barrel.count
-      const given = Math.min(wanted, Math.max(available.get(part.variety) ?? 0, 0))
-      if (available.has(part.variety)) available.set(part.variety, (available.get(part.variety) ?? 0) - given)
-      return { variety: part.variety, perBarrelLiters: part.liters, liters: given, shortLiters: wanted - given }
+      const given = drawFrom(states.get(part.variety), part.vineyard ?? null, wanted)
+      return { variety: part.variety, vineyard: part.vineyard ?? null, perBarrelLiters: part.liters, liters: given, shortLiters: wanted - given }
     })
     return {
       id: barrel.id,
@@ -174,6 +214,7 @@ export function planBarrels(
   freshByVariety: ReadonlyMap<string, number> = new Map(),
   inBarrelsByVariety: ReadonlyMap<string, number> = new Map(),
   manualMixed: ManualMixedInput[] = [],
+  inBarrelsByVineyard: ReadonlyMap<string, number> = new Map(),
 ): BarrelPlan {
   const red = records.filter((record) => record.wineType === "RED")
   const { totals, withoutVariety } = totalsByVariety(red)
@@ -181,15 +222,28 @@ export function planBarrels(
     .filter((record) => record.wineType === "FRESH")
     .reduce((sum, record) => sum + (forecastFinalLiters(record) ?? 0), 0)
 
-  const available = new Map<string, number>()
+  const states = new Map<string, VineyardState[]>()
   const prepared = Array.from(totals, ([variety, entry]) => {
+    const sources = Array.from(entry.vineyards.values()).sort((a, b) => a.name.localeCompare(b.name, "he"))
+    states.set(variety, sources)
+
+    // Fresh wine set by hand for the variety comes off its vineyards in proportion; the fresh wine of single tanks already did.
+    const freshExtra = drawFrom(sources, null, freshByVariety.get(variety) ?? 0)
+    const freshLiters = entry.freshFromTanksLiters + freshExtra
     const freshRequestedLiters = (freshByVariety.get(variety) ?? 0) + entry.freshFromTanksLiters
-    const freshLiters = Math.min(freshRequestedLiters, entry.liters)
-    const inBarrelsLiters = Math.min(inBarrelsByVariety.get(variety) ?? 0, entry.liters - freshLiters)
-    available.set(variety, entry.liters - freshLiters - inBarrelsLiters)
+
+    // Wine already in barrels comes off the vineyard it was filled from; what the variety has in barrels beyond that comes off in proportion.
+    let inBarrelsLiters = 0
+    for (const source of sources) {
+      const taken = Math.min(inBarrelsByVineyard.get(vineyardKey(variety, source.name)) ?? 0, source.avail)
+      source.avail -= taken
+      inBarrelsLiters += taken
+    }
+    const inBarrelsRest = Math.max((inBarrelsByVariety.get(variety) ?? 0) - inBarrelsLiters, 0)
+    inBarrelsLiters += drawFrom(sources, null, inBarrelsRest)
     return { variety, entry, freshRequestedLiters, freshLiters, inBarrelsLiters }
   })
-  const manual = allocateManual(manualMixed, available)
+  const manual = allocateManual(manualMixed, states)
   const manualByVariety = new Map<string, number>()
   for (const barrel of manual) {
     for (const part of barrel.parts) manualByVariety.set(part.variety, (manualByVariety.get(part.variety) ?? 0) + part.liters)
@@ -197,7 +251,10 @@ export function planBarrels(
 
   const varieties: VarietyBarrels[] = prepared.map(({ variety, entry, freshRequestedLiters, freshLiters, inBarrelsLiters }) => {
     const manualLiters = manualByVariety.get(variety) ?? 0
-    const { barrels, leftover } = barrelsFor(entry.liters - freshLiters - inBarrelsLiters - manualLiters)
+    const sources = states.get(variety) ?? []
+    const net = sources.reduce((sum, source) => sum + source.avail, 0)
+    const { barrels, leftover } = barrelsFor(net)
+    const split = splitVariety(sources.map((source) => ({ name: source.name, liters: source.avail })), LITERS_PER_BARREL_WITH_TOPPING)
     return {
       variety,
       liters: entry.liters,
@@ -215,6 +272,8 @@ export function planBarrels(
       mixedLiters: 0,
       remainingLiters: leftover,
       inMixedPool: false,
+      vineyards: split.vineyards,
+      blends: split.blends,
     }
   })
 

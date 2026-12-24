@@ -5,11 +5,15 @@ import { useRouter } from "next/navigation"
 import { createManualMixedBarrel, deleteManualMixedBarrel, updateManualMixedBarrel } from "@/server/actions/barrel-plan-actions"
 import { LITERS_PER_BARREL_WITH_TOPPING } from "@/lib/barrel-plan"
 import type { ManualMixedResult } from "@/lib/barrel-plan"
+import { BarrelIcons } from "@/components/finished-wine/barrel-parts"
 import type { Result } from "@/types"
 
-type PartDraft = { variety: string; liters: string }
+type PartDraft = { variety: string; blockId: string; liters: string }
+
+export type VineyardOption = { id: string; name: string }
 
 const FALLBACK_COLOR = "#a8a29e"
+const MAX_PARTS = 12
 
 const inputClass = "min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-base focus:border-wine focus:ring-2 focus:ring-wine/20 outline-none"
 const smallButton = "min-h-10 rounded-lg border border-stone-300 px-3 text-sm font-bold text-stone-800 hover:bg-stone-50 transition-colors disabled:opacity-50"
@@ -20,22 +24,28 @@ function litersText(value: number): string {
 
 function emptyParts(): PartDraft[] {
   return [
-    { variety: "", liters: "" },
-    { variety: "", liters: "" },
+    { variety: "", blockId: "", liters: "" },
+    { variety: "", blockId: "", liters: "" },
   ]
 }
 
-// Mixed barrels whose make-up is decided by hand. Each variety has its liters in one barrel; they add up to what a barrel
-// needs, and the wine is taken off the varieties before their own barrels are worked out.
+function partLabel(part: { variety: string; vineyard: string | null }): string {
+  return part.vineyard ? `${part.variety} · ${part.vineyard}` : part.variety
+}
+
+// Mixed barrels whose make-up is decided by hand. Each part has its liters in one barrel, from a variety and, if wanted, from one
+// vineyard of it; they add up to what a barrel needs, and the wine is taken off the varieties before their own barrels are worked out.
 export function ManualMixedBarrels({
   vintageId,
   barrels,
   varieties,
+  vineyardsByVariety,
   colors,
 }: {
   vintageId: string
   barrels: ManualMixedResult[]
   varieties: string[]
+  vineyardsByVariety: Record<string, VineyardOption[]>
   colors: Record<string, string>
 }) {
   const router = useRouter()
@@ -59,7 +69,13 @@ export function ManualMixedBarrels({
     setMessage("")
     setEditingId(barrel.id)
     setCount(String(barrel.count))
-    setParts(barrel.parts.map((part) => ({ variety: part.variety, liters: String(part.perBarrelLiters) })))
+    setParts(
+      barrel.parts.map((part) => ({
+        variety: part.variety,
+        blockId: vineyardsByVariety[part.variety]?.find((option) => option.name === part.vineyard)?.id ?? "",
+        liters: String(part.perBarrelLiters),
+      })),
+    )
   }
 
   function setPart(index: number, change: Partial<PartDraft>): void {
@@ -81,7 +97,7 @@ export function ManualMixedBarrels({
 
   function save(event: React.FormEvent): void {
     event.preventDefault()
-    const input = { count: Number(count), parts: parts.map((part) => ({ variety: part.variety, liters: Number(part.liters) })) }
+    const input = { count: Number(count), parts: parts.map((part) => ({ variety: part.variety, blockId: part.blockId || null, liters: Number(part.liters) })) }
     void run(() => (editingId ? updateManualMixedBarrel({ id: editingId, ...input }) : createManualMixedBarrel({ vintageId, ...input })), reset)
   }
 
@@ -89,7 +105,8 @@ export function ManualMixedBarrels({
     <section className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
       <h4 className="text-lg font-extrabold text-stone-900">חביות מעורבות, הרכב ידני</h4>
       <p className="mt-1 text-sm text-stone-600">
-        קובעים בעצמך מה יש בחבית מעורבת: זנים וכמה ליטרים מכל אחד בחבית אחת. הסכום הוא חבית שלמה, {LITERS_PER_BARREL_WITH_TOPPING} ליטר כולל היין למילוי.
+        קובעים בעצמך מה יש בחבית מעורבת: זנים וכמה ליטרים מכל אחד בחבית אחת. אפשר גם לבחור כרם מסוים של הזן, ולהחליט איזה כרם הולך עם איזה
+        כרם באותו זן. הסכום הוא חבית שלמה, {LITERS_PER_BARREL_WITH_TOPPING} ליטר כולל היין למילוי.
         היין יורד מהזנים לפני שמחשבים להם חביות שלמות, והחביות המעורבות האוטומטיות נבנות רק מהשאריות.
       </p>
 
@@ -123,11 +140,19 @@ export function ManualMixedBarrels({
                   </button>
                 </span>
               </div>
+              <div className="mt-3">
+                <BarrelIcons
+                  items={Array.from({ length: barrel.count }, () => ({
+                    colors: barrel.parts.map((part) => colors[part.variety] ?? FALLBACK_COLOR),
+                    label: barrel.parts.map((part) => part.vineyard ?? part.variety).join(" + "),
+                  }))}
+                />
+              </div>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {barrel.parts.map((part) => (
-                  <li key={part.variety} className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1 text-sm font-bold text-stone-800">
+                  <li key={`${part.variety}-${part.vineyard}`} className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1 text-sm font-bold text-stone-800">
                     <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: colors[part.variety] ?? FALLBACK_COLOR }} aria-hidden="true" />
-                    {part.variety} · <bdi>{litersText(part.perBarrelLiters)}</bdi> לחבית
+                    {partLabel(part)} · <bdi>{litersText(part.perBarrelLiters)}</bdi> לחבית
                     {barrel.count > 1 && (
                       <>
                         {" "}
@@ -142,7 +167,7 @@ export function ManualMixedBarrels({
                   אין מספיק יין לחבית הזאת: חסרים{" "}
                   {barrel.parts
                     .filter((part) => part.shortLiters > 0)
-                    .map((part) => `${part.shortLiters.toLocaleString("he-IL")} ליטר מ${part.variety}`)
+                    .map((part) => `${part.shortLiters.toLocaleString("he-IL")} ליטר מ${partLabel(part)}`)
                     .join(", ")}
                   .
                 </p>
@@ -164,7 +189,7 @@ export function ManualMixedBarrels({
 
         <ul className="mt-3 space-y-2">
           {parts.map((part, index) => (
-            <li key={index} className="grid grid-cols-[1fr_7.5rem_auto] items-end gap-2">
+            <li key={index} className="grid grid-cols-[1fr_6.5rem_auto] items-end gap-2 sm:grid-cols-[1fr_1fr_6.5rem_auto]">
               <div>
                 <label htmlFor={`manual-variety-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
                   זן
@@ -173,13 +198,32 @@ export function ManualMixedBarrels({
                   id={`manual-variety-${index}`}
                   className={inputClass}
                   value={part.variety}
-                  onChange={(event) => setPart(index, { variety: event.target.value })}
+                  onChange={(event) => setPart(index, { variety: event.target.value, blockId: "" })}
                   required
                 >
                   <option value="">— בחירה —</option>
                   {varieties.map((variety) => (
-                    <option key={variety} value={variety} disabled={parts.some((other, position) => position !== index && other.variety === variety)}>
+                    <option key={variety} value={variety}>
                       {variety}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="order-4 col-span-3 sm:order-none sm:col-span-1">
+                <label htmlFor={`manual-vineyard-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
+                  כרם
+                </label>
+                <select
+                  id={`manual-vineyard-${index}`}
+                  className={inputClass}
+                  value={part.blockId}
+                  disabled={part.variety === ""}
+                  onChange={(event) => setPart(index, { blockId: event.target.value })}
+                >
+                  <option value="">כל הכרמים של הזן</option>
+                  {(vineyardsByVariety[part.variety] ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
                     </option>
                   ))}
                 </select>
@@ -203,14 +247,14 @@ export function ManualMixedBarrels({
               <button
                 type="button"
                 disabled={parts.length <= 2}
-                aria-label="הסרת הזן מהחבית"
+                aria-label="הסרת השורה מהחבית"
                 onClick={() => setParts((current) => current.filter((_, position) => position !== index))}
                 className="h-11 w-11 rounded-lg text-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-30"
               >
                 ×
               </button>
               {numberOfBarrels > 1 && Number(part.liters) > 0 && (
-                <p className="col-span-3 -mt-1 text-sm font-semibold text-stone-600">
+                <p className="order-5 col-span-3 -mt-1 text-sm font-semibold text-stone-600 sm:col-span-4">
                   בכל {numberOfBarrels} החביות: <bdi>{litersText(Number(part.liters) * numberOfBarrels)}</bdi>
                 </p>
               )}
@@ -221,11 +265,11 @@ export function ManualMixedBarrels({
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={parts.length >= varieties.length}
+            disabled={parts.length >= MAX_PARTS}
             className="min-h-10 rounded-full border border-dashed border-stone-400 px-4 text-sm font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
-            onClick={() => setParts((current) => [...current, { variety: "", liters: "" }])}
+            onClick={() => setParts((current) => [...current, { variety: "", blockId: "", liters: "" }])}
           >
-            + זן נוסף
+            + שורה נוספת
           </button>
           <span className={`text-sm font-extrabold ${totalOk ? "text-emerald-800" : "text-amber-800"}`}>
             סכום הליטרים: <bdi>{total}</bdi> מתוך <bdi>{LITERS_PER_BARREL_WITH_TOPPING}</bdi>{" "}
