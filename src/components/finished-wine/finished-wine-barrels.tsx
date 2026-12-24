@@ -3,9 +3,13 @@ import {
   EXPECTED_LOSS_PERCENT,
   LITERS_PER_BARREL_WITH_TOPPING,
   TOPPING_LITERS_PER_BARREL,
+  forecastFinalLiters,
   planBarrels,
 } from "@/lib/barrel-plan"
-import type { BarrelCombination, BarrelPlan, BarrelRecord, MixedBarrels, VarietyBarrels } from "@/lib/barrel-plan"
+import type { BarrelCombination, BarrelPlan, ManualMixedInput, MixedBarrels, VarietyBarrels } from "@/lib/barrel-plan"
+import { stateInYear } from "@/lib/barrel-room"
+import type { BarrelRow as BarrelRoomRow } from "@/lib/barrel-room"
+import type { PlanTank, PlannedAssignment } from "@/server/barrel-plan-data"
 import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import { Card, Kpi } from "@/components/sales/sales-parts"
 import { BarrelRow, barrelsText, colorsByVariety, litersText } from "@/components/finished-wine/barrel-parts"
@@ -13,6 +17,10 @@ import { BarrelCombinationsEditor } from "@/components/finished-wine/barrel-comb
 import { BarrelLeftovers } from "@/components/finished-wine/barrel-leftovers"
 import { FreshAllocationsEditor } from "@/components/finished-wine/fresh-allocations-editor"
 import type { FreshEntry } from "@/components/finished-wine/fresh-allocations-editor"
+import { FreshTankEditor } from "@/components/finished-wine/fresh-tank-editor"
+import { ManualMixedBarrels } from "@/components/finished-wine/manual-mixed-barrels"
+import { BarrelAssignments } from "@/components/finished-wine/barrel-assignments"
+import type { AssignmentGroup } from "@/components/finished-wine/barrel-assignments"
 
 function StatusBadge({ plan }: { plan: BarrelPlan }) {
   if (plan.isFinal) {
@@ -50,6 +58,11 @@ function VarietyRow({ entry, color }: { entry: VarietyBarrels; color: string }) 
       {entry.freshLiters > 0 && (
         <p className="mt-1 inline-block rounded-full bg-cyan-100 border border-cyan-300 px-3 py-0.5 text-sm font-extrabold text-cyan-900">
           מתוכם רענן, בלי חבית: <bdi>{litersText(entry.freshLiters)}</bdi>
+        </p>
+      )}
+      {entry.manualLiters > 0 && (
+        <p className="mt-1 inline-block rounded-full bg-violet-100 border border-violet-300 px-3 py-0.5 text-sm font-extrabold text-violet-900">
+          בחביות מעורבות ידניות: <bdi>{litersText(entry.manualLiters)}</bdi>
         </p>
       )}
       {entry.inBarrelsLiters > 0 && (
@@ -125,6 +138,36 @@ function MixedRow({ entry, colors }: { entry: MixedBarrels; colors: Map<string, 
   )
 }
 
+function assignmentGroups(plan: BarrelPlan, assignments: PlannedAssignment[], barrels: Map<string, BarrelRoomRow>, colors: Map<string, string>): AssignmentGroup[] {
+  const assignedOf = (match: (pick: PlannedAssignment) => boolean) =>
+    assignments.flatMap((pick) => {
+      const barrel = barrels.get(pick.barrelId)
+      return barrel && match(pick) ? [{ id: pick.id, barrel }] : []
+    })
+
+  const pure = plan.varieties
+    .map((entry) => ({
+      key: `variety:${entry.variety}`,
+      label: `${entry.variety} · ${barrelsText(entry.barrels)}`,
+      color: colors.get(entry.variety) ?? "#a8a29e",
+      slots: entry.barrels,
+      target: { variety: entry.variety },
+      assigned: assignedOf((pick) => pick.variety === entry.variety),
+    }))
+    .filter((group) => group.slots > 0 || group.assigned.length > 0)
+
+  const manual = plan.manual.map((entry) => ({
+    key: `mixed:${entry.id}`,
+    label: `מעורבת ידנית: ${entry.parts.map((part) => `${part.variety} ${part.percent}%`).join(" + ")}`,
+    color: colors.get(entry.parts[0]?.variety ?? "") ?? "#a8a29e",
+    slots: entry.count,
+    target: { mixedId: entry.id },
+    assigned: assignedOf((pick) => pick.mixedId === entry.id),
+  }))
+
+  return [...pure, ...manual]
+}
+
 export function FinishedWineBarrels({
   vintageId,
   vintageYear,
@@ -133,22 +176,42 @@ export function FinishedWineBarrels({
   allVarieties,
   freshEntries,
   inBarrels,
+  manualMixed,
+  allBarrels,
+  assignments,
 }: {
   vintageId: string
   vintageYear: number
-  records: BarrelRecord[]
+  records: PlanTank[]
   combinations: BarrelCombination[]
   allVarieties: string[]
   freshEntries: FreshEntry[]
   inBarrels: { variety: string; liters: number }[]
+  manualMixed: ManualMixedInput[]
+  allBarrels: BarrelRoomRow[]
+  assignments: PlannedAssignment[]
 }) {
   const plan = planBarrels(
     records,
     combinations,
     new Map(freshEntries.map((entry) => [entry.variety, entry.liters])),
     new Map(inBarrels.map((entry) => [entry.variety, entry.liters])),
+    manualMixed,
   )
   const colors = colorsByVariety([...allVarieties, ...plan.varieties.map((entry) => entry.variety)])
+  const redTanks = records
+    .filter((record) => record.wineType === "RED" && record.variety)
+    .map((record) => ({
+      id: record.id,
+      tank: record.tank,
+      variety: record.variety ?? "",
+      vineyard: record.vineyard,
+      forecastLiters: forecastFinalLiters(record) ?? 0,
+      freshLiters: record.freshLiters ?? 0,
+    }))
+    .filter((tank) => tank.forecastLiters > 0)
+  const barrelOptions = allBarrels.filter((barrel) => stateInYear(barrel, vintageYear) === "IN_STOCK")
+  const barrelById = new Map(allBarrels.map((barrel) => [barrel.id, barrel]))
 
   return (
     <CollapsibleSection title="צפי חביות ליין אדום">
@@ -204,6 +267,8 @@ export function FinishedWineBarrels({
             </p>
           </div>
 
+          <FreshTankEditor tanks={redTanks} />
+
           <FreshAllocationsEditor
             vintageId={vintageId}
             varieties={plan.varieties.map((entry) => ({ variety: entry.variety, forecastLiters: entry.liters })).sort((a, b) => a.variety.localeCompare(b.variety, "he"))}
@@ -230,7 +295,20 @@ export function FinishedWineBarrels({
             </Card>
           )}
 
+          <ManualMixedBarrels
+            vintageId={vintageId}
+            barrels={plan.manual}
+            varieties={Array.from(colors.keys())}
+            colors={Object.fromEntries(colors)}
+          />
+
           <BarrelLeftovers plan={plan} combinations={combinations} colors={colors} />
+
+          <BarrelAssignments
+            vintageId={vintageId}
+            groups={assignmentGroups(plan, assignments, barrelById, colors)}
+            options={barrelOptions}
+          />
         </div>
       )}
 

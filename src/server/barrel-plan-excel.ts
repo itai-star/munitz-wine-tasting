@@ -58,6 +58,7 @@ function addSummary(workbook: ExcelJS.Workbook, vintageLabel: string, plan: Barr
     ["סך החביות לתכנון", plan.totalBarrels],
     ["חביות של זן אחד", plan.pureBarrels],
     ["חביות מעורבות", plan.mixedBarrels],
+    ["מהן חביות שהרכבן נקבע ידנית", plan.manualBarrels],
     ["יין למילוי (ליטר)", plan.toppingLiters],
     ["יין שנשאר בלי חבית (ליטר)", plan.remainderLiters],
     ["רענן ממכלים שסומנו רענן (ליטר)", plan.freshTankLiters],
@@ -73,7 +74,7 @@ function addSummary(workbook: ExcelJS.Workbook, vintageLabel: string, plan: Barr
 }
 
 function addVarieties(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
-  const sheet = addSheet(workbook, "כמות לפי זן", [22, 12, 16, 14, 24, 18, 18, 14, 14, 16, 16, 16, 18])
+  const sheet = addSheet(workbook, "כמות לפי זן", [22, 12, 16, 14, 24, 18, 18, 14, 14, 16, 16, 16, 18, 22])
   styleHeader(
     sheet.addRow([
       "זן",
@@ -89,6 +90,7 @@ function addVarieties(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
       "נכנס לחביות מעורבות (ליטר)",
       "נשאר בלי חבית (ליטר)",
       "חסרים לחבית נוספת (ליטר)",
+      "ירד לחביות מעורבות ידניות (ליטר)",
     ]),
   )
   for (const entry of plan.varieties) {
@@ -106,6 +108,7 @@ function addVarieties(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
       entry.mixedLiters,
       entry.remainingLiters,
       entry.remainingLiters > 0 ? LITERS_PER_BARREL_WITH_TOPPING - entry.remainingLiters : 0,
+      entry.manualLiters,
     ])
   }
   const total = sheet.addRow([
@@ -122,9 +125,10 @@ function addVarieties(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
     plan.varieties.reduce((sum, entry) => sum + entry.mixedLiters, 0),
     plan.remainderLiters,
     null,
+    plan.varieties.reduce((sum, entry) => sum + entry.manualLiters, 0),
   ])
   styleTotal(total)
-  formatLiters(sheet, 5, 13)
+  formatLiters(sheet, 5, 14)
 }
 
 function addTanks(workbook: ExcelJS.Workbook, tanks: BarrelTank[]): void {
@@ -166,6 +170,23 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
       ])
     }
   }
+  for (const entry of plan.manual) {
+    for (let index = 0; index < entry.count; index += 1) {
+      number += 1
+      const litersOf = (variety: string): number | null => {
+        const part = entry.parts.find((candidate) => candidate.variety === variety)
+        return part ? Math.round(part.liters / entry.count) : null
+      }
+      sheet.addRow([
+        number,
+        "מעורבת, הרכב ידני",
+        entry.parts.map((part) => `${part.variety} ${part.percent}%`).join(" + "),
+        BARREL_LITERS,
+        TOPPING_LITERS_PER_BARREL,
+        ...varieties.map(litersOf),
+      ])
+    }
+  }
   for (const barrel of plan.mixedBarrelList) {
     number += 1
     sheet.addRow([
@@ -187,7 +208,8 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
     ...varieties.map((variety) => {
       const pure = (plan.varieties.find((entry) => entry.variety === variety)?.barrels ?? 0) * LITERS_PER_BARREL_WITH_TOPPING
       const mixed = plan.mixedBarrelList.reduce((sum, barrel) => sum + (barrel.draws.find((draw) => draw.variety === variety)?.liters ?? 0), 0)
-      return pure + mixed
+      const manual = plan.manual.reduce((sum, entry) => sum + (entry.parts.find((part) => part.variety === variety)?.liters ?? 0), 0)
+      return pure + mixed + manual
     }),
   ])
   styleTotal(total)

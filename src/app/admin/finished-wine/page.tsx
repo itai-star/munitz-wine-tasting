@@ -4,7 +4,8 @@ import { CreateVintageForm } from "@/components/vineyard/create-vintage-form"
 import { FinishedWineAverageChart } from "@/components/finished-wine/finished-wine-charts"
 import { FinishedWineVolumes } from "@/components/finished-wine/finished-wine-volumes"
 import { FinishedWineBarrels } from "@/components/finished-wine/finished-wine-barrels"
-import { loadInBarrelsByVariety } from "@/server/barrels-data"
+import { loadBarrels } from "@/server/barrels-data"
+import { loadBarrelPlanInput, loadPlannedAssignments } from "@/server/barrel-plan-data"
 import { LabTestExcelImport } from "@/components/lab-test/lab-test-excel-import"
 import { calculateWineEfficiency } from "@/lib/wine-efficiency"
 import { CollapsibleSection } from "@/components/layout/collapsible-section"
@@ -44,10 +45,11 @@ export default async function FinishedWinePage({
     orderBy: { createdAt: "desc" },
   })
 
-  const [inBarrelsByVariety, freshAllocations, combinations, redVarieties] = await Promise.all([
-    loadInBarrelsByVariety(selectedVintage.year),
+  const [planInput, assignments, allBarrels, freshAllocations, redVarieties] = await Promise.all([
+    loadBarrelPlanInput(selectedVintage),
+    loadPlannedAssignments(selectedVintage.id),
+    loadBarrels(),
     prisma.freshAllocation.findMany({ where: { vintageId: selectedVintage.id }, orderBy: { variety: "asc" } }),
-    prisma.barrelCombination.findMany({ orderBy: { createdAt: "asc" }, include: { varieties: { orderBy: { variety: "asc" } } } }),
     // Only red wine goes into barrels, so a variety is offered once any vintage has a red finished wine of it.
     prisma.vineyardBlock.findMany({
       where: { finishedWines: { some: { wineType: "RED" } } },
@@ -90,12 +92,12 @@ export default async function FinishedWinePage({
         vintageId={selectedVintage.id}
         vintageYear={selectedVintage.year}
         freshEntries={freshAllocations.map((entry) => ({ id: entry.id, variety: entry.variety, liters: entry.liters }))}
-        inBarrels={Array.from(inBarrelsByVariety, ([variety, liters]) => ({ variety, liters }))}
-        records={wines.map((wine) => ({ ...wine, variety: wine.block?.variety ?? null }))}
-        combinations={combinations.map((combination) => ({
-          id: combination.id,
-          varieties: combination.varieties.map((entry) => entry.variety),
-        }))}
+        inBarrels={Array.from(planInput.inBarrels, ([variety, liters]) => ({ variety, liters }))}
+        records={planInput.tanks}
+        combinations={planInput.combinations}
+        manualMixed={planInput.manualMixed}
+        allBarrels={allBarrels}
+        assignments={assignments}
         allVarieties={redVarieties.map((block) => block.variety)}
       />
 

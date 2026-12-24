@@ -1,0 +1,178 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { Prisma } from "@prisma/client"
+import { z } from "zod"
+import { prisma } from "@/lib/prisma"
+import { requirePermission } from "@/server/auth/guards"
+import { ok, err } from "@/types"
+import type { Result } from "@/types"
+
+const PAGE = "/admin/finished-wine"
+const MAX_LITERS = 1_000_000
+const MAX_COUNT = 50
+const PERCENT_TOLERANCE = 0.01
+
+const VarietySchema = z.string().transform((value) => value.replace(/\s+/g, " ").trim()).pipe(z.string().min(1, "יש לבחור זן").max(60))
+
+const FreshTankSchema = z.object({
+  finishedWineId: z.string().min(1, "יש לבחור מכל"),
+  liters: z.number().int("הכמות צריכה להיות מספר שלם").min(1, "הכמות צריכה להיות גדולה מאפס").max(MAX_LITERS, "הכמות גבוהה מדי"),
+})
+
+const MixedSchema = z.object({
+  vintageId: z.string().min(1),
+  count: z.number().int("מספר החביות צריך להיות שלם").min(1, "מספר החביות צריך להיות לפחות אחת").max(MAX_COUNT, "מספר החביות גבוה מדי"),
+  parts: z
+    .array(
+      z.object({
+        variety: VarietySchema,
+        percent: z.number().gt(0, "האחוז של כל זן צריך להיות גדול מאפס").max(100, "האחוז לא יכול לעלות על 100"),
+      }),
+    )
+    .min(2, "חבית מעורבת כוללת לפחות שני זנים"),
+})
+
+const UpdateMixedSchema = MixedSchema.omit({ vintageId: true }).extend({ id: z.string().min(1) })
+
+const AssignSchema = z
+  .object({
+    vintageId: z.string().min(1),
+    barrelId: z.string().min(1, "יש לבחור חבית"),
+    variety: VarietySchema.optional(),
+    mixedId: z.string().min(1).optional(),
+  })
+  .refine((value) => (value.variety === undefined) !== (value.mixedId === undefined), "יש לבחור זן או חבית מעורבת")
+
+function checkParts(parts: { variety: string; percent: number }[]): string | null {
+  if (new Set(parts.map((part) => part.variety)).size !== parts.length) return "זן מופיע יותר מפעם אחת בחבית"
+  const total = parts.reduce((sum, part) => sum + part.percent, 0)
+  if (Math.abs(total - 100) > PERCENT_TOLERANCE) return "סכום האחוזים צריך להיות 100"
+  return null
+}
+
+function isDuplicate(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
+}
+
+// Liters taken out of one red tank to be bottled as fresh. Setting a tank again replaces its liters.
+export async function setFreshTankAllocation(input: z.input<typeof FreshTankSchema>): Promise<Result<void>> {
+  await requirePermission("HARVEST")
+  const parsed = FreshTankSchema.safeParse(input)
+  if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
+
+  const { finishedWineId, liters } = parsed.data
+  try {
+    const tank = await prisma.finishedWine.findUnique({ where: { id: finishedWineId }, select: { wineType: true } })
+    if (!tank) return err({ code: "NOT_FOUND", message: "המכל לא נמצא" })
+    if (tank.wineType !== "RED") return err({ code: "VALIDATION", message: "אפשר להסיט לרענן רק יין אדום" })
+
+    await prisma.freshTankAllocation.upsert({
+      where: { finishedWineId },
+      create: { finishedWineId, liters },
+      update: { liters },
+    })
+    revalidatePath(PAGE)
+    return ok(undefined)
+  } catch {
+    return err({ code: "SERVER_ERROR", message: "שגיאה בשמירת הרענן מהמכל" })
+  }
+}
+
+export async function deleteFreshTankAllocation(finishedWineId: string): Promise<Result<void>> {
+  await requirePermission("HARVEST")
+  if (finishedWineId.length === 0) return err({ code: "VALIDATION", message: "הרשומה לא נמצאה" })
+
+  try {
+    await prisma.freshTankAllocation.deleteMany({ where: { finishedWineId } })
+    revalidatePath(PAGE)
+    return ok(undefined)
+  } catch {
+    return err({ code: "SERVER_ERROR", message: "שגיאה בהסרת הרענן מהמכל" })
+  }
+}
+
+export async function createManualMixedBarrel(input: z.input<typeof MixedSchema>): Promise<Result<{ id: string }>> {
+  await requirePermission("HARVEST")
+  const parsed = MixedSchema.safeParse(input)
+  if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
+  const problem = checkParts(parsed.data.parts)
+  if (problem) return err({ code: "VALIDATION", message: problem })
+
+  try {
+    const barrel = await prisma.manualMixedBarrel.create({
+      data: { vintageId: parsed.data.vintageId, count: parsed.data.count, parts: { create: parsed.data.parts } },
+    })
+    revalidatePath(PAGE)
+    return ok({ id: barrel.id })
+  } catch {
+    return err({ code: "SERVER_ERROR", message: "שגיאה בשמירת החבית המעורבת" })
+  }
+}
+
+export async function updateManualMixedBarrel(input: z.input<typeof UpdateMixedSchema>): Promise<Result<void>> {
+  await requirePermission("HARVEST")
+  const parsed = UpdateMixedSchema.safeParse(input)
+  if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
+  const problem = checkParts(parsed.data.parts)
+  if (problem) return err({ code: "VALIDATION", message: problem })
+
+  const { id, count, parts } = parsed.data
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.manualMixedBarrelPart.deleteMany({ where: { mixedId: id } })
+      await tx.manualMixedBarrel.update({ where: { id }, data: { count, parts: { create: parts } } })
+    })
+    revalidatePath(PAGE)
+    return ok(undefined)
+  } catch {
+    return err({ code: "SERVER_ERROR", message: "שגיאה בעדכון החבית המעורבת" })
+  }
+}
+
+export async function deleteManualMixedBarrel(id: string): Promise<Result<void>> {
+  await requirePermission("HARVEST")
+  if (id.length === 0) return err({ code: "VALIDATION", message: "החבית לא נמצאה" })
+
+  try {
+    await prisma.manualMixedBarrel.deleteMany({ where: { id } })
+    revalidatePath(PAGE)
+    return ok(undefined)
+  } catch {
+    return err({ code: "SERVER_ERROR", message: "שגיאה במחיקת החבית המעורבת" })
+  }
+}
+
+// Picks a real barrel for a planned one: a pure barrel of a variety, or a barrel of a manual mix.
+export async function assignPlannedBarrel(input: z.input<typeof AssignSchema>): Promise<Result<void>> {
+  await requirePermission("HARVEST")
+  const parsed = AssignSchema.safeParse(input)
+  if (!parsed.success) return err({ code: "VALIDATION", message: parsed.error.errors[0].message })
+
+  const { vintageId, barrelId, variety, mixedId } = parsed.data
+  try {
+    const barrel = await prisma.barrel.findUnique({ where: { id: barrelId }, select: { removedAt: true } })
+    if (!barrel) return err({ code: "NOT_FOUND", message: "החבית לא נמצאה" })
+    if (barrel.removedAt) return err({ code: "VALIDATION", message: "החבית הוצאה מהמלאי" })
+
+    await prisma.plannedBarrelAssignment.create({ data: { vintageId, barrelId, variety, mixedId } })
+    revalidatePath(PAGE)
+    return ok(undefined)
+  } catch (error) {
+    if (isDuplicate(error)) return err({ code: "DUPLICATE", message: "החבית כבר משויכת בבציר הזה" })
+    return err({ code: "SERVER_ERROR", message: "שגיאה בשיוך החבית" })
+  }
+}
+
+export async function unassignPlannedBarrel(id: string): Promise<Result<void>> {
+  await requirePermission("HARVEST")
+  if (id.length === 0) return err({ code: "VALIDATION", message: "השיוך לא נמצא" })
+
+  try {
+    await prisma.plannedBarrelAssignment.deleteMany({ where: { id } })
+    revalidatePath(PAGE)
+    return ok(undefined)
+  } catch {
+    return err({ code: "SERVER_ERROR", message: "שגיאה בהסרת השיוך" })
+  }
+}

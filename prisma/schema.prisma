@@ -99,6 +99,8 @@ model Vintage {
   blockPrices   BlockVintagePrice[]
   paymentPlans  GrowerPaymentPlan[]
   freshWines    FreshAllocation[]
+  manualMixes   ManualMixedBarrel[]
+  barrelPicks   PlannedBarrelAssignment[]
 }
 
 model VineyardBlock {
@@ -245,6 +247,7 @@ model FinishedWine {
   vintage Vintage        @relation(fields: [vintageId], references: [id], onDelete: Cascade)
   block   VineyardBlock? @relation(fields: [blockId], references: [id], onDelete: SetNull)
   labTests LabTest[]
+  freshPortion FreshTankAllocation?
 
   @@index([vintageId])
   @@index([blockId])
@@ -664,6 +667,62 @@ model FreshAllocation {
   @@index([vintageId])
 }
 
+// Liters taken out of one red tank by hand to be bottled as fresh wine. They need no barrel, so the barrel plan takes them
+// off the tank's forecast before the barrels are worked out.
+model FreshTankAllocation {
+  id             String   @id @default(cuid())
+  finishedWineId String   @unique
+  liters         Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  finishedWine FinishedWine @relation(fields: [finishedWineId], references: [id], onDelete: Cascade)
+}
+
+// A mixed barrel whose make-up is decided by hand: each variety has its share in percent, adding up to 100. The same
+// make-up can be set for several barrels at once. Its wine is taken off the varieties before their own barrels are worked out.
+model ManualMixedBarrel {
+  id        String   @id @default(cuid())
+  vintageId String
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+
+  vintage Vintage                   @relation(fields: [vintageId], references: [id], onDelete: Cascade)
+  parts   ManualMixedBarrelPart[]
+  picks   PlannedBarrelAssignment[]
+
+  @@index([vintageId])
+}
+
+model ManualMixedBarrelPart {
+  id      String @id @default(cuid())
+  mixedId String
+  variety String
+  percent Float
+
+  mixed ManualMixedBarrel @relation(fields: [mixedId], references: [id], onDelete: Cascade)
+
+  @@unique([mixedId, variety])
+}
+
+// A real barrel from the barrel room chosen for a planned barrel of the vintage: one of the pure barrels of a variety,
+// or one of the barrels of a manual mix. A barrel serves one planned barrel in a vintage.
+model PlannedBarrelAssignment {
+  id        String   @id @default(cuid())
+  vintageId String
+  barrelId  String
+  variety   String?
+  mixedId   String?
+  createdAt DateTime @default(now())
+
+  vintage Vintage            @relation(fields: [vintageId], references: [id], onDelete: Cascade)
+  barrel  Barrel             @relation(fields: [barrelId], references: [id], onDelete: Cascade)
+  mixed   ManualMixedBarrel? @relation(fields: [mixedId], references: [id], onDelete: Cascade)
+
+  @@unique([vintageId, barrelId])
+  @@index([vintageId])
+}
+
 // A barrel in the barrel room. Taking one out of stock keeps it, with the date, so the history is not lost.
 // A number is unique among the barrels in stock only, through a partial index in the migration, so the
 // number of a barrel that left the stock can be given to a new one.
@@ -682,6 +741,7 @@ model Barrel {
 
   fills BarrelFill[]
   yearFlags BarrelYearFlag[]
+  plannedFor PlannedBarrelAssignment[]
 }
 
 // What is set for a barrel in one year, kept apart from its wine so it can be set before any wine is entered. A barrel with no

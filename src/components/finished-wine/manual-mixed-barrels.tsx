@@ -1,0 +1,248 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { createManualMixedBarrel, deleteManualMixedBarrel, updateManualMixedBarrel } from "@/server/actions/barrel-plan-actions"
+import { LITERS_PER_BARREL_WITH_TOPPING } from "@/lib/barrel-plan"
+import type { ManualMixedResult } from "@/lib/barrel-plan"
+import type { Result } from "@/types"
+
+type PartDraft = { variety: string; percent: string }
+
+const FALLBACK_COLOR = "#a8a29e"
+const PERCENT_TOLERANCE = 0.01
+
+const inputClass = "min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-base focus:border-wine focus:ring-2 focus:ring-wine/20 outline-none"
+const smallButton = "min-h-10 rounded-lg border border-stone-300 px-3 text-sm font-bold text-stone-800 hover:bg-stone-50 transition-colors disabled:opacity-50"
+
+function litersText(value: number): string {
+  return `${value.toLocaleString("he-IL")} ליטר`
+}
+
+function emptyParts(): PartDraft[] {
+  return [
+    { variety: "", percent: "" },
+    { variety: "", percent: "" },
+  ]
+}
+
+// Mixed barrels whose make-up is decided by hand. Each variety has its share in percent; the shares add up to 100 and the
+// wine is taken off the varieties before their own barrels are worked out.
+export function ManualMixedBarrels({
+  vintageId,
+  barrels,
+  varieties,
+  colors,
+}: {
+  vintageId: string
+  barrels: ManualMixedResult[]
+  varieties: string[]
+  colors: Record<string, string>
+}) {
+  const router = useRouter()
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [count, setCount] = useState("1")
+  const [parts, setParts] = useState<PartDraft[]>(emptyParts)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+
+  const total = parts.reduce((sum, part) => sum + (Number(part.percent) || 0), 0)
+  const totalOk = Math.abs(total - 100) <= PERCENT_TOLERANCE
+  const numberOfBarrels = Math.max(Number(count) || 1, 1)
+
+  function reset(): void {
+    setEditingId(null)
+    setCount("1")
+    setParts(emptyParts())
+  }
+
+  function startEdit(barrel: ManualMixedResult): void {
+    setMessage("")
+    setEditingId(barrel.id)
+    setCount(String(barrel.count))
+    setParts(barrel.parts.map((part) => ({ variety: part.variety, percent: String(part.percent) })))
+  }
+
+  function setPart(index: number, change: Partial<PartDraft>): void {
+    setParts((current) => current.map((part, position) => (position === index ? { ...part, ...change } : part)))
+  }
+
+  async function run(action: () => Promise<Result<unknown>>, done?: () => void): Promise<void> {
+    setBusy(true)
+    setMessage("")
+    const result = await action()
+    setBusy(false)
+    if (result.success) {
+      done?.()
+      router.refresh()
+    } else {
+      setMessage(result.error.message)
+    }
+  }
+
+  function save(event: React.FormEvent): void {
+    event.preventDefault()
+    const input = { count: Number(count), parts: parts.map((part) => ({ variety: part.variety, percent: Number(part.percent) })) }
+    void run(() => (editingId ? updateManualMixedBarrel({ id: editingId, ...input }) : createManualMixedBarrel({ vintageId, ...input })), reset)
+  }
+
+  return (
+    <section className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
+      <h4 className="text-lg font-extrabold text-stone-900">חביות מעורבות, הרכב ידני</h4>
+      <p className="mt-1 text-sm text-stone-600">
+        קובעים בעצמך מה יש בחבית מעורבת: זנים ואחוז לכל אחד, והסכום 100. הכמות היא חבית שלמה, {LITERS_PER_BARREL_WITH_TOPPING} ליטר כולל היין למילוי.
+        היין יורד מהזנים לפני שמחשבים להם חביות שלמות, והחביות המעורבות האוטומטיות נבנות רק מהשאריות.
+      </p>
+
+      {message && (
+        <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-700">
+          {message}
+        </p>
+      )}
+
+      {barrels.length > 0 && (
+        <ul className="mt-4 space-y-3">
+          {barrels.map((barrel) => (
+            <li key={barrel.id} className="rounded-xl border border-stone-200 p-3 sm:p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="text-base font-extrabold text-stone-900">
+                  {barrel.count === 1 ? "חבית אחת" : `${barrel.count} חביות זהות`} · <bdi>{litersText(barrel.liters)}</bdi>
+                </span>
+                <span className="flex gap-2">
+                  <button type="button" className={smallButton} onClick={() => startEdit(barrel)}>
+                    עריכה
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="min-h-10 px-2 text-sm font-bold text-red-700 hover:underline disabled:opacity-50"
+                    onClick={() => {
+                      if (confirm("למחוק את החבית המעורבת? השיוך שלה לחבית מחדר החביות יימחק איתה.")) void run(() => deleteManualMixedBarrel(barrel.id))
+                    }}
+                  >
+                    מחיקה
+                  </button>
+                </span>
+              </div>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {barrel.parts.map((part) => (
+                  <li key={part.variety} className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1 text-sm font-bold text-stone-800">
+                    <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: colors[part.variety] ?? FALLBACK_COLOR }} aria-hidden="true" />
+                    {part.variety} · <bdi>{part.percent}%</bdi> · <bdi>{litersText(part.liters)}</bdi>
+                  </li>
+                ))}
+              </ul>
+              {barrel.shortLiters > 0 && (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900">
+                  אין מספיק יין לחבית הזאת: חסרים{" "}
+                  {barrel.parts
+                    .filter((part) => part.shortLiters > 0)
+                    .map((part) => `${part.shortLiters.toLocaleString("he-IL")} ליטר מ${part.variety}`)
+                    .join(", ")}
+                  .
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={save} className="mt-4 rounded-xl border border-dashed border-stone-400 p-3 sm:p-4">
+        <h5 className="text-base font-extrabold text-stone-900">{editingId ? "עריכת חבית מעורבת" : "חבית מעורבת חדשה"}</h5>
+
+        <div className="mt-3 max-w-[10rem]">
+          <label htmlFor="manual-count" className="mb-1 block text-sm font-bold text-stone-800">
+            כמה חביות כאלה
+          </label>
+          <input id="manual-count" type="number" inputMode="numeric" min={1} max={50} className={inputClass} value={count} onChange={(event) => setCount(event.target.value)} required />
+        </div>
+
+        <ul className="mt-3 space-y-2">
+          {parts.map((part, index) => (
+            <li key={index} className="grid grid-cols-[1fr_6.5rem_auto] items-end gap-2">
+              <div>
+                <label htmlFor={`manual-variety-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
+                  זן
+                </label>
+                <select
+                  id={`manual-variety-${index}`}
+                  className={inputClass}
+                  value={part.variety}
+                  onChange={(event) => setPart(index, { variety: event.target.value })}
+                  required
+                >
+                  <option value="">— בחירה —</option>
+                  {varieties.map((variety) => (
+                    <option key={variety} value={variety} disabled={parts.some((other, position) => position !== index && other.variety === variety)}>
+                      {variety}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`manual-percent-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
+                  אחוז
+                </label>
+                <input
+                  id={`manual-percent-${index}`}
+                  type="number"
+                  inputMode="decimal"
+                  min={0.1}
+                  max={100}
+                  step="any"
+                  className={inputClass}
+                  value={part.percent}
+                  onChange={(event) => setPart(index, { percent: event.target.value })}
+                  required
+                />
+              </div>
+              <button
+                type="button"
+                disabled={parts.length <= 2}
+                aria-label="הסרת הזן מהחבית"
+                onClick={() => setParts((current) => current.filter((_, position) => position !== index))}
+                className="h-11 w-11 rounded-lg text-xl text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-30"
+              >
+                ×
+              </button>
+              {Number(part.percent) > 0 && (
+                <p className="col-span-3 -mt-1 text-sm font-semibold text-stone-600">
+                  <bdi>{litersText(Math.round((Number(part.percent) / 100) * LITERS_PER_BARREL_WITH_TOPPING * numberOfBarrels))}</bdi>
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={parts.length >= varieties.length}
+            className="min-h-10 rounded-full border border-dashed border-stone-400 px-4 text-sm font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
+            onClick={() => setParts((current) => [...current, { variety: "", percent: "" }])}
+          >
+            + זן נוסף
+          </button>
+          <span className={`text-sm font-extrabold ${totalOk ? "text-emerald-800" : "text-amber-800"}`}>
+            סכום האחוזים: <bdi>{Math.round(total * 100) / 100}%</bdi> {totalOk ? "✓" : "(צריך 100)"}
+          </span>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={busy || !totalOk}
+            className="min-h-11 rounded-lg bg-wine px-5 text-base font-bold text-white hover:bg-wine-dark transition-colors disabled:opacity-50"
+          >
+            {busy ? "שומר..." : editingId ? "שמירת שינויים" : "הוספת חבית מעורבת"}
+          </button>
+          {editingId && (
+            <button type="button" className="min-h-10 px-2 text-sm font-bold text-stone-600 hover:underline" onClick={reset}>
+              ביטול עריכה
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
+  )
+}

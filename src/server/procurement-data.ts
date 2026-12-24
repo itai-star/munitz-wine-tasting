@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/prisma"
-import { planBarrels } from "@/lib/barrel-plan"
 import type { BarrelYearRow } from "@/lib/barrel-room"
 import { calculateBarrelPurchase } from "@/lib/procurement"
 import type { BarrelPurchase } from "@/lib/procurement"
-import { loadBarrelYear, loadInBarrelsByVariety } from "@/server/barrels-data"
+import { loadBarrelYear } from "@/server/barrels-data"
+import { loadBarrelPlanInput, planFromInput } from "@/server/barrel-plan-data"
 
 export type Procurement = {
   purchase: BarrelPurchase
@@ -17,15 +17,7 @@ async function plannedBarrelsOf(year: number): Promise<{ barrels: number; isFina
   const vintage = await prisma.vintage.findUnique({ where: { year } })
   if (!vintage) return { barrels: 0, isFinal: false, hasPlan: false }
 
-  const [wines, stored, fresh, inBarrels] = await Promise.all([
-    prisma.finishedWine.findMany({ where: { vintageId: vintage.id }, include: { block: true } }),
-    prisma.barrelCombination.findMany({ orderBy: { createdAt: "asc" }, include: { varieties: { orderBy: { variety: "asc" } } } }),
-    prisma.freshAllocation.findMany({ where: { vintageId: vintage.id } }),
-    loadInBarrelsByVariety(year),
-  ])
-  const tanks = wines.map((wine) => ({ ...wine, variety: wine.block?.variety ?? null }))
-  const combinations = stored.map((combination) => ({ id: combination.id, varieties: combination.varieties.map((entry) => entry.variety) }))
-  const plan = planBarrels(tanks, combinations, new Map(fresh.map((entry) => [entry.variety, entry.liters])), inBarrels)
+  const plan = planFromInput(await loadBarrelPlanInput(vintage))
   return { barrels: plan.totalBarrels, isFinal: plan.isFinal, hasPlan: true }
 }
 
