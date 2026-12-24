@@ -1,6 +1,10 @@
 import Link from "next/link"
 import { prisma } from "@/lib/prisma"
 import { CreateVintageForm } from "@/components/vineyard/create-vintage-form"
+import { ChilledTanks } from "@/components/fermentation/chilled-tanks"
+import { FermentationSummary } from "@/components/fermentation/fermentation-summary"
+import { endDayOf, formatDayNumeric, isChilledTank, summarizeFermentations } from "@/lib/fermentation-summary"
+import { toDayKey } from "@/lib/calendar-events"
 
 export const dynamic = "force-dynamic"
 
@@ -33,6 +37,10 @@ export default async function FermentationPage({
     orderBy: { startDate: "desc" },
   })
 
+  const rows = summarizeFermentations(
+    batches.map((batch) => ({ ...batch, vineyards: batch.blocks.map((entry) => entry.block.name) })),
+  )
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center flex-wrap gap-3">
@@ -55,6 +63,7 @@ export default async function FermentationPage({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {batches.map((batch) => {
             const lastReading = batch.readings[0]
+            const endDay = endDayOf(batch)
             return (
               <Link
                 key={batch.id}
@@ -76,6 +85,18 @@ export default async function FermentationPage({
                 <p className="text-sm text-stone-500 mt-1">
                   {batch.blocks.map((b) => b.block.name).join(", ")}
                 </p>
+                <dl className="mt-2 space-y-0.5 text-sm text-stone-700">
+                  <div className="flex gap-1.5">
+                    <dt className="font-bold">תאריך קליטה:</dt>
+                    <dd>
+                      <bdi>{formatDayNumeric(toDayKey(batch.startDate))}</bdi>
+                    </dd>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <dt className="font-bold">סיום תסיסה:</dt>
+                    <dd>{endDay ? <bdi>{formatDayNumeric(endDay)}</bdi> : <span className="text-amber-800 font-bold">עדיין בתסיסה</span>}</dd>
+                  </div>
+                </dl>
                 {lastReading && (
                   <p className="text-xs text-stone-400 mt-2">
                     קריאה אחרונה: {new Date(lastReading.readingDate).toLocaleDateString("he-IL")}
@@ -87,6 +108,13 @@ export default async function FermentationPage({
             )
           })}
         </div>
+      )}
+
+      {rows.length > 0 && (
+        <>
+          <FermentationSummary rows={rows} />
+          <ChilledTanks rows={rows.filter((row) => isChilledTank(row.tankName))} />
+        </>
       )}
     </div>
   )
