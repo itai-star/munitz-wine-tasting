@@ -175,12 +175,12 @@ function addBarrels(workbook: ExcelJS.Workbook, plan: BarrelPlan): void {
       number += 1
       const litersOf = (variety: string): number | null => {
         const part = entry.parts.find((candidate) => candidate.variety === variety)
-        return part ? Math.round(part.liters / entry.count) : null
+        return part ? part.perBarrelLiters : null
       }
       sheet.addRow([
         number,
         "מעורבת, הרכב ידני",
-        entry.parts.map((part) => `${part.variety} ${part.percent}%`).join(" + "),
+        entry.parts.map((part) => `${part.variety} ${part.perBarrelLiters}`).join(" + "),
         BARREL_LITERS,
         TOPPING_LITERS_PER_BARREL,
         ...varieties.map(litersOf),

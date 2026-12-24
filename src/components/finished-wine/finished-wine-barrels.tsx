@@ -158,7 +158,7 @@ function assignmentGroups(plan: BarrelPlan, assignments: PlannedAssignment[], ba
 
   const manual = plan.manual.map((entry) => ({
     key: `mixed:${entry.id}`,
-    label: `מעורבת ידנית: ${entry.parts.map((part) => `${part.variety} ${part.percent}%`).join(" + ")}`,
+    label: `מעורבת ידנית: ${entry.parts.map((part) => `${part.variety} ${part.perBarrelLiters} ליטר`).join(" + ")}`,
     color: colors.get(entry.parts[0]?.variety ?? "") ?? "#a8a29e",
     slots: entry.count,
     target: { mixedId: entry.id },

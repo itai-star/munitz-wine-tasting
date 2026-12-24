@@ -24,7 +24,7 @@ CREATE TABLE "ManualMixedBarrelPart" (
     "id" TEXT NOT NULL,
     "mixedId" TEXT NOT NULL,
     "variety" TEXT NOT NULL,
-    "percent" DOUBLE PRECISION NOT NULL,
+    "liters" INTEGER NOT NULL,
 
     CONSTRAINT "ManualMixedBarrelPart_pkey" PRIMARY KEY ("id")
 );

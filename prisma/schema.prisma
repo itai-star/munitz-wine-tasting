@@ -679,8 +679,8 @@ model FreshTankAllocation {
   finishedWine FinishedWine @relation(fields: [finishedWineId], references: [id], onDelete: Cascade)
 }
 
-// A mixed barrel whose make-up is decided by hand: each variety has its share in percent, adding up to 100. The same
-// make-up can be set for several barrels at once. Its wine is taken off the varieties before their own barrels are worked out.
+// A mixed barrel whose make-up is decided by hand: the liters of each variety in one barrel, adding up to what a barrel needs
+// with its topping wine. The same make-up can be set for several barrels at once. Its wine is taken off the varieties before their own barrels are worked out.
 model ManualMixedBarrel {
   id        String   @id @default(cuid())
   vintageId String
@@ -698,7 +698,8 @@ model ManualMixedBarrelPart {
   id      String @id @default(cuid())
   mixedId String
   variety String
-  percent Float
+  // Liters of the variety in one barrel of the mix.
+  liters  Int
 
   mixed ManualMixedBarrel @relation(fields: [mixedId], references: [id], onDelete: Cascade)
 

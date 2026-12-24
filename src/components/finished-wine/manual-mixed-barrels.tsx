@@ -7,10 +7,9 @@ import { LITERS_PER_BARREL_WITH_TOPPING } from "@/lib/barrel-plan"
 import type { ManualMixedResult } from "@/lib/barrel-plan"
 import type { Result } from "@/types"
 
-type PartDraft = { variety: string; percent: string }
+type PartDraft = { variety: string; liters: string }
 
 const FALLBACK_COLOR = "#a8a29e"
-const PERCENT_TOLERANCE = 0.01
 
 const inputClass = "min-h-11 w-full rounded-lg border border-stone-300 bg-white px-3 text-base focus:border-wine focus:ring-2 focus:ring-wine/20 outline-none"
 const smallButton = "min-h-10 rounded-lg border border-stone-300 px-3 text-sm font-bold text-stone-800 hover:bg-stone-50 transition-colors disabled:opacity-50"
@@ -21,13 +20,13 @@ function litersText(value: number): string {
 
 function emptyParts(): PartDraft[] {
   return [
-    { variety: "", percent: "" },
-    { variety: "", percent: "" },
+    { variety: "", liters: "" },
+    { variety: "", liters: "" },
   ]
 }
 
-// Mixed barrels whose make-up is decided by hand. Each variety has its share in percent; the shares add up to 100 and the
-// wine is taken off the varieties before their own barrels are worked out.
+// Mixed barrels whose make-up is decided by hand. Each variety has its liters in one barrel; they add up to what a barrel
+// needs, and the wine is taken off the varieties before their own barrels are worked out.
 export function ManualMixedBarrels({
   vintageId,
   barrels,
@@ -46,8 +45,8 @@ export function ManualMixedBarrels({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState("")
 
-  const total = parts.reduce((sum, part) => sum + (Number(part.percent) || 0), 0)
-  const totalOk = Math.abs(total - 100) <= PERCENT_TOLERANCE
+  const total = parts.reduce((sum, part) => sum + (Number(part.liters) || 0), 0)
+  const totalOk = total === LITERS_PER_BARREL_WITH_TOPPING
   const numberOfBarrels = Math.max(Number(count) || 1, 1)
 
   function reset(): void {
@@ -60,7 +59,7 @@ export function ManualMixedBarrels({
     setMessage("")
     setEditingId(barrel.id)
     setCount(String(barrel.count))
-    setParts(barrel.parts.map((part) => ({ variety: part.variety, percent: String(part.percent) })))
+    setParts(barrel.parts.map((part) => ({ variety: part.variety, liters: String(part.perBarrelLiters) })))
   }
 
   function setPart(index: number, change: Partial<PartDraft>): void {
@@ -82,7 +81,7 @@ export function ManualMixedBarrels({
 
   function save(event: React.FormEvent): void {
     event.preventDefault()
-    const input = { count: Number(count), parts: parts.map((part) => ({ variety: part.variety, percent: Number(part.percent) })) }
+    const input = { count: Number(count), parts: parts.map((part) => ({ variety: part.variety, liters: Number(part.liters) })) }
     void run(() => (editingId ? updateManualMixedBarrel({ id: editingId, ...input }) : createManualMixedBarrel({ vintageId, ...input })), reset)
   }
 
@@ -90,7 +89,7 @@ export function ManualMixedBarrels({
     <section className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5">
       <h4 className="text-lg font-extrabold text-stone-900">חביות מעורבות, הרכב ידני</h4>
       <p className="mt-1 text-sm text-stone-600">
-        קובעים בעצמך מה יש בחבית מעורבת: זנים ואחוז לכל אחד, והסכום 100. הכמות היא חבית שלמה, {LITERS_PER_BARREL_WITH_TOPPING} ליטר כולל היין למילוי.
+        קובעים בעצמך מה יש בחבית מעורבת: זנים וכמה ליטרים מכל אחד בחבית אחת. הסכום הוא חבית שלמה, {LITERS_PER_BARREL_WITH_TOPPING} ליטר כולל היין למילוי.
         היין יורד מהזנים לפני שמחשבים להם חביות שלמות, והחביות המעורבות האוטומטיות נבנות רק מהשאריות.
       </p>
 
@@ -128,7 +127,13 @@ export function ManualMixedBarrels({
                 {barrel.parts.map((part) => (
                   <li key={part.variety} className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1 text-sm font-bold text-stone-800">
                     <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: colors[part.variety] ?? FALLBACK_COLOR }} aria-hidden="true" />
-                    {part.variety} · <bdi>{part.percent}%</bdi> · <bdi>{litersText(part.liters)}</bdi>
+                    {part.variety} · <bdi>{litersText(part.perBarrelLiters)}</bdi> לחבית
+                    {barrel.count > 1 && (
+                      <>
+                        {" "}
+                        · סך הכול <bdi>{litersText(part.perBarrelLiters * barrel.count)}</bdi>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -159,7 +164,7 @@ export function ManualMixedBarrels({
 
         <ul className="mt-3 space-y-2">
           {parts.map((part, index) => (
-            <li key={index} className="grid grid-cols-[1fr_6.5rem_auto] items-end gap-2">
+            <li key={index} className="grid grid-cols-[1fr_7.5rem_auto] items-end gap-2">
               <div>
                 <label htmlFor={`manual-variety-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
                   זן
@@ -180,19 +185,18 @@ export function ManualMixedBarrels({
                 </select>
               </div>
               <div>
-                <label htmlFor={`manual-percent-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
-                  אחוז
+                <label htmlFor={`manual-liters-${index}`} className="mb-1 block text-sm font-bold text-stone-800">
+                  ליטרים לחבית
                 </label>
                 <input
-                  id={`manual-percent-${index}`}
+                  id={`manual-liters-${index}`}
                   type="number"
-                  inputMode="decimal"
-                  min={0.1}
-                  max={100}
-                  step="any"
+                  inputMode="numeric"
+                  min={1}
+                  max={LITERS_PER_BARREL_WITH_TOPPING}
                   className={inputClass}
-                  value={part.percent}
-                  onChange={(event) => setPart(index, { percent: event.target.value })}
+                  value={part.liters}
+                  onChange={(event) => setPart(index, { liters: event.target.value })}
                   required
                 />
               </div>
@@ -205,9 +209,9 @@ export function ManualMixedBarrels({
               >
                 ×
               </button>
-              {Number(part.percent) > 0 && (
+              {numberOfBarrels > 1 && Number(part.liters) > 0 && (
                 <p className="col-span-3 -mt-1 text-sm font-semibold text-stone-600">
-                  <bdi>{litersText(Math.round((Number(part.percent) / 100) * LITERS_PER_BARREL_WITH_TOPPING * numberOfBarrels))}</bdi>
+                  בכל {numberOfBarrels} החביות: <bdi>{litersText(Number(part.liters) * numberOfBarrels)}</bdi>
                 </p>
               )}
             </li>
@@ -219,12 +223,13 @@ export function ManualMixedBarrels({
             type="button"
             disabled={parts.length >= varieties.length}
             className="min-h-10 rounded-full border border-dashed border-stone-400 px-4 text-sm font-bold text-stone-700 hover:bg-stone-50 disabled:opacity-40"
-            onClick={() => setParts((current) => [...current, { variety: "", percent: "" }])}
+            onClick={() => setParts((current) => [...current, { variety: "", liters: "" }])}
           >
             + זן נוסף
           </button>
           <span className={`text-sm font-extrabold ${totalOk ? "text-emerald-800" : "text-amber-800"}`}>
-            סכום האחוזים: <bdi>{Math.round(total * 100) / 100}%</bdi> {totalOk ? "✓" : "(צריך 100)"}
+            סכום הליטרים: <bdi>{total}</bdi> מתוך <bdi>{LITERS_PER_BARREL_WITH_TOPPING}</bdi>{" "}
+            {totalOk ? "✓" : total < LITERS_PER_BARREL_WITH_TOPPING ? `(חסרים ${LITERS_PER_BARREL_WITH_TOPPING - total})` : `(עודף ${total - LITERS_PER_BARREL_WITH_TOPPING})`}
           </span>
         </div>
 

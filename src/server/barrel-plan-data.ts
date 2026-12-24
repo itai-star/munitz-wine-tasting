@@ -37,7 +37,7 @@ export async function loadBarrelPlanInput(vintage: { id: string; year: number })
     manualMixed: manual.map((barrel) => ({
       id: barrel.id,
       count: barrel.count,
-      parts: barrel.parts.map((part) => ({ variety: part.variety, percent: part.percent })),
+      parts: barrel.parts.map((part) => ({ variety: part.variety, liters: part.liters })),
     })),
   }
 }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
+import { LITERS_PER_BARREL_WITH_TOPPING } from "@/lib/barrel-plan"
 import { requirePermission } from "@/server/auth/guards"
 import { ok, err } from "@/types"
 import type { Result } from "@/types"
@@ -11,7 +12,6 @@ import type { Result } from "@/types"
 const PAGE = "/admin/finished-wine"
 const MAX_LITERS = 1_000_000
 const MAX_COUNT = 50
-const PERCENT_TOLERANCE = 0.01
 
 const VarietySchema = z.string().transform((value) => value.replace(/\s+/g, " ").trim()).pipe(z.string().min(1, "יש לבחור זן").max(60))
 
@@ -27,7 +27,7 @@ const MixedSchema = z.object({
     .array(
       z.object({
         variety: VarietySchema,
-        percent: z.number().gt(0, "האחוז של כל זן צריך להיות גדול מאפס").max(100, "האחוז לא יכול לעלות על 100"),
+        liters: z.number().int("הכמות צריכה להיות מספר שלם").min(1, "הכמות של כל זן צריכה להיות גדולה מאפס").max(LITERS_PER_BARREL_WITH_TOPPING, "הכמות גבוהה מחבית שלמה"),
       }),
     )
     .min(2, "חבית מעורבת כוללת לפחות שני זנים"),
@@ -44,10 +44,10 @@ const AssignSchema = z
   })
   .refine((value) => (value.variety === undefined) !== (value.mixedId === undefined), "יש לבחור זן או חבית מעורבת")
 
-function checkParts(parts: { variety: string; percent: number }[]): string | null {
+function checkParts(parts: { variety: string; liters: number }[]): string | null {
   if (new Set(parts.map((part) => part.variety)).size !== parts.length) return "זן מופיע יותר מפעם אחת בחבית"
-  const total = parts.reduce((sum, part) => sum + part.percent, 0)
-  if (Math.abs(total - 100) > PERCENT_TOLERANCE) return "סכום האחוזים צריך להיות 100"
+  const total = parts.reduce((sum, part) => sum + part.liters, 0)
+  if (total !== LITERS_PER_BARREL_WITH_TOPPING) return `סכום הליטרים בחבית צריך להיות ${LITERS_PER_BARREL_WITH_TOPPING}, כולל היין למילוי`
   return null
 }
 

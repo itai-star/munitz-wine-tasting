@@ -46,13 +46,14 @@ export type VarietyBarrels = {
   inMixedPool: boolean
 }
 
-// A mixed barrel whose make-up was set by hand: the share of each variety in percent, and how many such barrels there are.
-export type ManualMixedInput = { id: string; count: number; parts: { variety: string; percent: number }[] }
+// A mixed barrel whose make-up was set by hand: the liters of each variety in one barrel, and how many such barrels there are.
+export type ManualMixedInput = { id: string; count: number; parts: { variety: string; liters: number }[] }
 
 export type ManualMixedResult = {
   id: string
   count: number
-  parts: { variety: string; percent: number; liters: number; shortLiters: number }[]
+  // The liters a barrel is meant to hold of the variety, what all the barrels got from it, and what it could not give.
+  parts: { variety: string; perBarrelLiters: number; liters: number; shortLiters: number }[]
   // Liters of the barrels, with the wine kept aside to top them up, and what the varieties could not give.
   liters: number
   toppingLiters: number
@@ -149,10 +150,10 @@ function totalsByVariety(records: BarrelRecord[]): { totals: Map<string, Variety
 function allocateManual(manualMixed: ManualMixedInput[], available: Map<string, number>): ManualMixedResult[] {
   return manualMixed.map((barrel) => {
     const parts = barrel.parts.map((part) => {
-      const wanted = Math.round((part.percent / 100) * LITERS_PER_BARREL_WITH_TOPPING * barrel.count)
+      const wanted = part.liters * barrel.count
       const given = Math.min(wanted, Math.max(available.get(part.variety) ?? 0, 0))
       if (available.has(part.variety)) available.set(part.variety, (available.get(part.variety) ?? 0) - given)
-      return { variety: part.variety, percent: part.percent, liters: given, shortLiters: wanted - given }
+      return { variety: part.variety, perBarrelLiters: part.liters, liters: given, shortLiters: wanted - given }
     })
     return {
       id: barrel.id,
