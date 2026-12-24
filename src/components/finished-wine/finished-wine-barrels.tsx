@@ -209,6 +209,7 @@ export function FinishedWineBarrels({
   inBarrelsByVineyard,
   manualMixed,
   allBarrels,
+  retiredBarrelIds,
   assignments,
 }: {
   vintageId: string
@@ -221,6 +222,7 @@ export function FinishedWineBarrels({
   inBarrelsByVineyard: { key: string; liters: number }[]
   manualMixed: ManualMixedInput[]
   allBarrels: BarrelRoomRow[]
+  retiredBarrelIds: string[]
   assignments: PlannedAssignment[]
 }) {
   const plan = planBarrels(
@@ -250,7 +252,8 @@ export function FinishedWineBarrels({
       freshLiters: record.freshLiters ?? 0,
     }))
     .filter((tank) => tank.forecastLiters > 0)
-  const barrelOptions = allBarrels.filter((barrel) => stateInYear(barrel, vintageYear) === "IN_STOCK")
+  const retired = new Set(retiredBarrelIds)
+  const barrelOptions = allBarrels.filter((barrel) => stateInYear(barrel, vintageYear) === "IN_STOCK" && !retired.has(barrel.id))
   const barrelById = new Map(allBarrels.map((barrel) => [barrel.id, barrel]))
 
   return (

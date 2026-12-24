@@ -22,11 +22,22 @@ export async function loadBarrels(): Promise<BarrelRow[]> {
     .sort(compareBarrels)
 }
 
+// Barrels marked as being in their last round in an earlier year: they leave the room's list from the year after, unless wine of
+// the year was already put in them.
+export async function loadRetiredBarrelIds(year: number): Promise<Set<string>> {
+  const [flags, fills] = await Promise.all([
+    prisma.barrelYearFlag.findMany({ where: { lastRound: true, year: { lt: year } }, select: { barrelId: true } }),
+    prisma.barrelFill.findMany({ where: { year }, select: { barrelId: true } }),
+  ])
+  const filled = new Set(fills.map((fill) => fill.barrelId))
+  return new Set(flags.map((flag) => flag.barrelId).filter((id) => !filled.has(id)))
+}
+
 // The barrels as they were in a year: those in use then, with the wine they held and their lab tests that year.
 export async function loadBarrelYear(year: number, barrels?: BarrelRow[]): Promise<BarrelYearRow[]> {
-  const all = barrels ?? (await loadBarrels())
+  const [all, retired] = await Promise.all([barrels ?? loadBarrels(), loadRetiredBarrelIds(year)])
   const inYear = all.flatMap((barrel) => {
-    const state = stateInYear(barrel, year)
+    const state = retired.has(barrel.id) ? null : stateInYear(barrel, year)
     return state ? [{ barrel, state }] : []
   })
 

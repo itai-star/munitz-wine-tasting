@@ -4,7 +4,7 @@ import { CreateVintageForm } from "@/components/vineyard/create-vintage-form"
 import { FinishedWineAverageChart } from "@/components/finished-wine/finished-wine-charts"
 import { FinishedWineVolumes } from "@/components/finished-wine/finished-wine-volumes"
 import { FinishedWineBarrels } from "@/components/finished-wine/finished-wine-barrels"
-import { loadBarrels } from "@/server/barrels-data"
+import { loadBarrels, loadRetiredBarrelIds } from "@/server/barrels-data"
 import { loadBarrelPlanInput, loadPlannedAssignments } from "@/server/barrel-plan-data"
 import { LabTestExcelImport } from "@/components/lab-test/lab-test-excel-import"
 import { calculateWineEfficiency } from "@/lib/wine-efficiency"
@@ -45,10 +45,11 @@ export default async function FinishedWinePage({
     orderBy: { createdAt: "desc" },
   })
 
-  const [planInput, assignments, allBarrels, freshAllocations, redVarieties] = await Promise.all([
+  const [planInput, assignments, allBarrels, retiredBarrelIds, freshAllocations, redVarieties] = await Promise.all([
     loadBarrelPlanInput(selectedVintage),
     loadPlannedAssignments(selectedVintage.id),
     loadBarrels(),
+    loadRetiredBarrelIds(selectedVintage.year),
     prisma.freshAllocation.findMany({ where: { vintageId: selectedVintage.id }, orderBy: { variety: "asc" } }),
     // Only red wine goes into barrels, so a variety is offered once any vintage has a red finished wine of it.
     prisma.vineyardBlock.findMany({
@@ -98,6 +99,7 @@ export default async function FinishedWinePage({
         combinations={planInput.combinations}
         manualMixed={planInput.manualMixed}
         allBarrels={allBarrels}
+        retiredBarrelIds={Array.from(retiredBarrelIds)}
         assignments={assignments}
         allVarieties={redVarieties.map((block) => block.variety)}
       />
