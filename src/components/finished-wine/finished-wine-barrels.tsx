@@ -6,6 +6,7 @@ import {
   planBarrels,
 } from "@/lib/barrel-plan"
 import type { BarrelCombination, BarrelPlan, BarrelRecord, MixedBarrels, VarietyBarrels } from "@/lib/barrel-plan"
+import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import { Card, Kpi } from "@/components/sales/sales-parts"
 import { BarrelRow, barrelsText, colorsByVariety, litersText } from "@/components/finished-wine/barrel-parts"
 import { BarrelCombinationsEditor } from "@/components/finished-wine/barrel-combinations-editor"
@@ -150,20 +151,17 @@ export function FinishedWineBarrels({
   const colors = colorsByVariety([...allVarieties, ...plan.varieties.map((entry) => entry.variety)])
 
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-lg font-extrabold text-stone-900">צפי חביות ליין אדום</h3>
-        {plan.tanks > 0 && (
-          <a
-            href={`/api/finished-wine/barrels/export?vintage=${vintageYear}`}
-            download
-            className="inline-flex min-h-10 items-center rounded-lg border border-stone-300 px-4 text-sm font-bold text-stone-800 hover:bg-stone-50 transition-colors"
-          >
-            ייצוא לאקסל
-          </a>
-        )}
-      </div>
-      <p className="text-sm text-stone-600 mt-1 mb-4">
+    <CollapsibleSection title="צפי חביות ליין אדום">
+      {plan.tanks > 0 && (
+        <a
+          href={`/api/finished-wine/barrels/export?vintage=${vintageYear}`}
+          download
+          className="inline-flex min-h-10 items-center rounded-lg border border-stone-300 px-4 text-sm font-bold text-stone-800 hover:bg-stone-50 transition-colors"
+        >
+          ייצוא לאקסל
+        </a>
+      )}
+      <p className="text-sm text-stone-600 mt-2 mb-4">
         חבית היא {BARREL_LITERS} ליטר. לכל חבית מפרישים בנפרד {TOPPING_LITERS_PER_BARREL} ליטר מאותו יין למילוי, ולכן כל חבית דורשת{" "}
         {LITERS_PER_BARREL_WITH_TOPPING} ליטר. כל זן ממלא חביות לבדו, ורק מה שנשאר מתחת לחבית שלמה מתאחד עם זנים מהשילובים המאושרים.
         הכמות לכל מכל היא המדידה שלו אחרי שפייה שנייה, ואם עוד אין כזו, הכמות אחרי פראס פחות פחת צפוי של {EXPECTED_LOSS_PERCENT}%. רק יין אדום
@@ -237,6 +235,6 @@ export function FinishedWineBarrels({
       )}
 
       <BarrelCombinationsEditor combinations={combinations} redVarieties={allVarieties} colors={Object.fromEntries(colors)} />
-    </div>
+    </CollapsibleSection>
   )
 }

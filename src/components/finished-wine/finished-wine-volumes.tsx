@@ -1,3 +1,4 @@
+import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import {
   FINISHED_WINE_TYPE_COLORS,
   FINISHED_WINE_TYPE_LABELS,
@@ -94,9 +95,8 @@ export function FinishedWineVolumes({ records }: { records: VolumeRecord[] }) {
   const maxLiters = Math.max(1, ...stages.flatMap((stage) => stage.types.map((entry) => entry.liters)))
 
   return (
-    <div>
-      <h3 className="text-lg font-extrabold text-stone-900">כמות יין בליטרים לפי סוג ושלב</h3>
-      <p className="text-sm text-stone-600 mt-1 mb-4">
+    <CollapsibleSection title="כמות יין בליטרים לפי סוג ושלב">
+      <p className="text-sm text-stone-600 mb-4">
         נתון סופי הוא נתון שכל המכלים נמדדו בשלב שלו. פס מפוספס הוא נתון חלקי, שעדיין חסרים בו מכלים.
       </p>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -104,6 +104,6 @@ export function FinishedWineVolumes({ records }: { records: VolumeRecord[] }) {
           <StageCard key={stage.key} stage={stage} maxLiters={maxLiters} />
         ))}
       </div>
-    </div>
+    </CollapsibleSection>
   )
 }

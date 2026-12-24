@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import { importLabTestsFromExcel } from "@/server/actions/lab-test-actions"
 
 type ImportSummary = { imported: number; updated: number; errors: { row: number; message: string }[] }
@@ -38,10 +39,13 @@ export function LabTestExcelImport({ vintageId }: { vintageId: string }) {
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
+    <CollapsibleSection
+      title="ייבוא מאקסל לכל מכלי הבציר"
+      className="bg-white rounded-xl shadow-sm border border-stone-200 p-4"
+      titleClassName="text-sm font-medium text-stone-700"
+    >
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <p className="text-sm font-medium text-stone-700">ייבוא מאקסל לכל מכלי הבציר</p>
           <p className="text-xs text-stone-500">
             עמודות מצופות: מכל, תאריך, מעבדה, Density, Ethanol, pH, Total Acid, Volatile, RS/Bx, CO2,
             Malic Acid, הערות. עמודה אופציונלית: פעולות לביצוע
@@ -84,6 +88,6 @@ export function LabTestExcelImport({ vintageId }: { vintageId: string }) {
           )}
         </div>
       )}
-    </div>
+    </CollapsibleSection>
   )
 }

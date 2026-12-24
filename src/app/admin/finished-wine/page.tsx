@@ -7,6 +7,7 @@ import { FinishedWineBarrels } from "@/components/finished-wine/finished-wine-ba
 import { loadInBarrelsByVariety } from "@/server/barrels-data"
 import { LabTestExcelImport } from "@/components/lab-test/lab-test-excel-import"
 import { calculateWineEfficiency } from "@/lib/wine-efficiency"
+import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import { splitByColor } from "@/lib/wine-color-groups"
 
 export const dynamic = "force-dynamic"
@@ -105,6 +106,7 @@ export default async function FinishedWinePage({
           <p className="text-stone-500 text-lg">אין עדיין רשומות יין מוכן לעונה זו</p>
         </div>
       ) : (
+        <CollapsibleSection title={`מכלי היין (${wines.length})`}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {wines.map((wine) => {
             const efficiency = calculateWineEfficiency(wine)
@@ -122,7 +124,7 @@ export default async function FinishedWinePage({
                 className="bg-white rounded-xl shadow-sm border border-stone-200 p-4 hover:border-wine/40 transition-colors"
               >
                 <p className="font-medium text-stone-800">{wine.tank}</p>
-                <p className="text-sm text-stone-500 mt-1">
+                <p className="text-base font-bold text-stone-800 mt-1">
                   {wine.block && `כרם ${wine.block.name} `}
                   נבצרו <bdi>{wine.harvestedWeightKg}</bdi>{" "}ק&quot;ג
                 </p>
@@ -152,6 +154,7 @@ export default async function FinishedWinePage({
             )
           })}
         </div>
+        </CollapsibleSection>
       )}
     </div>
   )

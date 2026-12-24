@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
+import { CollapsibleSection } from "@/components/layout/collapsible-section"
 import {
   averageWineEfficiency,
   calculateWineEfficiency,
@@ -28,20 +29,37 @@ function toChartRows(efficiency: ReturnType<typeof calculateWineEfficiency>): Ch
   ]
 }
 
-function EfficiencyBarChart({ title, rows }: { title: string; rows: ChartRow[] }) {
+const CARD_CLASS = "bg-white rounded-xl shadow-sm border border-stone-200 p-4"
+const CHART_TITLE_CLASS = "text-sm font-medium text-stone-700"
+
+function ChartCard({ title, collapsible, children }: { title: string; collapsible: boolean; children: React.ReactNode }) {
+  if (collapsible) {
+    return (
+      <CollapsibleSection title={title} className={CARD_CLASS} titleClassName={CHART_TITLE_CLASS}>
+        {children}
+      </CollapsibleSection>
+    )
+  }
+  return (
+    <div className={CARD_CLASS}>
+      <h3 className={`${CHART_TITLE_CLASS} mb-3`}>{title}</h3>
+      {children}
+    </div>
+  )
+}
+
+function EfficiencyBarChart({ title, rows, collapsible = false }: { title: string; rows: ChartRow[]; collapsible?: boolean }) {
   const hasData = rows.some((r) => r.value != null)
   if (!hasData) {
     return (
-      <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-        <h3 className="text-sm font-medium text-stone-700 mb-3">{title}</h3>
+      <ChartCard title={title} collapsible={collapsible}>
         <p className="text-stone-400 text-sm text-center py-8">אין עדיין מספיק נתונים לחישוב נצילות</p>
-      </div>
+      </ChartCard>
     )
   }
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-      <h3 className="text-sm font-medium text-stone-700 mb-3">{title}</h3>
+    <ChartCard title={title} collapsible={collapsible}>
       {/* Without this the axis figures are drawn over the bars on a right-to-left page. */}
       <div dir="ltr">
         <ResponsiveContainer width="100%" height={220}>
@@ -66,7 +84,7 @@ function EfficiencyBarChart({ title, rows }: { title: string; rows: ChartRow[] }
           </BarChart>
         </ResponsiveContainer>
       </div>
-    </div>
+    </ChartCard>
   )
 }
 
@@ -79,11 +97,10 @@ export function FinishedWineAverageChart({ title, records }: { title: string; re
   const heading = `נצילות ממוצעת לבציר – ${title}`
   if (records.length === 0) {
     return (
-      <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-        <h3 className="text-sm font-medium text-stone-700 mb-3">{heading}</h3>
+      <ChartCard title={heading} collapsible>
         <p className="text-stone-400 text-sm text-center py-8">אין עדיין רשומות יין מוכן לבציר זה</p>
-      </div>
+      </ChartCard>
     )
   }
-  return <EfficiencyBarChart title={heading} rows={toChartRows(averageWineEfficiency(records))} />
+  return <EfficiencyBarChart title={heading} rows={toChartRows(averageWineEfficiency(records))} collapsible />
 }
